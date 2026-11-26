@@ -1,0 +1,3 @@
+backgrounds:
+  odd: inputs/backgrounds/page_odd.json     # непарні сторінки
+  even: inputs/backgrounds/page_even.json   # парні

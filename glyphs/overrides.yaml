@@ -1,0 +1,1224 @@
+# Ручні правки гліфів поверх автоматики (сирі клітинки не змінюються).
+# Ключ — символ («а», «w:Знайти:») для всіх варіантів, або ім'я варіанта («u0430_v2») — пріоритетніше.
+# Поля:
+#   baseline: 0.02       зсув базової лінії, кроки (+ — гліф вище)
+#   scale: 0.97          масштаб гліфа
+#   density_gamma: 2.2   крива щільності лише для цього гліфа (замість glyph_render.density_gamma)
+#   exclude: true        не використовувати
+#   note: "…"            коментар
+#   bearing_l: 0.02      ④ більше місця зліва від чорнила (кроки; від'ємне — тісніше)
+#   bearing_r: -0.01     ④ місце справа від чорнила
+#   ③ з'єднання (координати — px кропу альфи glyphs/derived/scan/<id>.png; див. out/anchors_sheet.png):
+#   entry: [12, 40]      точка входу вручну (або {x: 12, y: 40, dir: [-1, 0.5]}; none — без входу)
+#   entry_top: [20, 8]   вхід після верхнього виходу (в|и, о|н): верх першого штриха
+#   exit: [60, 42]       точка виходу вручну (none — після гліфа ніколи не з'єднувати)
+#   entry_type: top      тип входу: tail (хвостиком знизу) | top (лінія веде вгору до точки)
+#   joinable_in: false   не з'єднувати з попередньою літерою
+#   joinable_out: false  не з'єднувати з наступною
+#
+# Приклад:
+# "ж":
+#   density_gamma: 2.4
+# u0430_v2:
+#   baseline: 0.02
+
+u0430_v1:
+  entry: {x: 9.8, y: 17.8}
+  baseline: -0.07
+u0430_v2:
+  entry: {x: 7.3, y: 17.4}
+  baseline: -0.1194
+u0430_v3:
+  entry: {x: 10.4, y: 15.1}
+  baseline: -0.0188
+u0430_v4:
+  entry: {x: 14.1, y: 20.1}
+  baseline: -0.0142
+u0431_v1:
+  entry:
+    x: 8.7
+    y: 63.2
+    dir: [-0.91, 0.414]
+  entry_top:
+    x: 8.7
+    y: 63.1
+    dir: [-0.898, 0.439]
+  bearing_r: -0.075
+u0433_v4:
+  entry:
+    x: 3.6
+    y: 9.9
+    dir: [-0.505, 0.863]
+  baseline: -0.0074
+  bearing_r: -0.144
+u0491_v1:
+  exit:
+    x: 11.6
+    y: 31.9
+    dir: [0.978, -0.21]
+u0491_v2:
+  exit:
+    x: 12.5
+    y: 28.5
+    dir: [0.978, -0.208]
+u0433_v1:
+  entry_top:
+    x: 0.0
+    y: 14.0
+    dir: [-0.898, 0.439]
+  entry:
+    x: 0.0
+    y: 14.0
+    dir: [-0.892, 0.452]
+  baseline: -0.1259
+  exclude: true
+  scale: 1.1
+u043e_v1:
+  exit: none
+  entry:
+    x: 7.9
+    y: 18.3
+    dir: [-0.898, 0.439]
+u043e_v2:
+  exit: none
+  entry:
+    x: 10.5
+    y: 17.6
+    dir: [-0.954, 0.299]
+u043e_v3:
+  entry:
+    x: 9.7
+    y: 16.8
+    dir: [-0.928, 0.373]
+  exit:
+    x: 19.9
+    y: 30.8
+    dir: [0.707, -0.707]
+u0435_v1:
+  entry:
+    x: 6.2
+    y: 23.6
+    dir: [-0.984, 0.176]
+u0435_v2:
+  entry:
+    x: 8.7
+    y: 23.6
+    dir: [-0.959, 0.284]
+u0435_v3:
+  entry:
+    x: 8.9
+    y: 24.4
+    dir: [-0.977, 0.213]
+u0431_v2:
+  entry:
+    x: 15.4
+    y: 63.9
+    dir: [-0.858, 0.514]
+  exit: none
+  bearing_l: -0.0264
+  bearing_r: -0.0667
+u0431_v4:
+  entry:
+    x: 10.0
+    y: 65.0
+    dir: [-0.981, 0.192]
+  bearing_r: -0.0974
+u0431_v3:
+  entry:
+    x: 13.1
+    y: 66.3
+    dir: [-0.898, 0.439]
+  bearing_r: -0.0688
+u0432_v1:
+  exit:
+    x: 34.1
+    y: 68.6
+    dir: [0.898, -0.439]
+  entry:
+    x: 21.0
+    y: 52.3
+    dir: [-0.898, 0.439]
+  bearing_r: -0.0352
+u0432_v2:
+  entry:
+    x: 8.3
+    y: 43.4
+    dir: [-0.898, 0.439]
+  exit:
+    x: 22.3
+    y: 62.7
+    dir: [0.898, -0.439]
+  bearing_r: -0.0186
+u0432_v3:
+  entry:
+    x: 5.3
+    y: 62.3
+    dir: [-0.761, 0.649]
+  exit:
+    x: 25.7
+    y: 73.0
+    dir: [0.898, -0.439]
+  bearing_r: 0.0017
+u0432_v4:
+  entry:
+    x: 5.3
+    y: 68.8
+    dir: [-0.621, 0.784]
+  exit:
+    x: 31.2
+    y: 77.6
+    dir: [0.898, -0.439]
+  bearing_r: -0.0085
+u0433_v2:
+  entry_top: none
+  exit:
+    x: 37.2
+    y: 21.3
+    dir: [0.868, -0.496]
+  entry:
+    x: 2.9
+    y: 16.6
+    dir: [-0.757, 0.654]
+  baseline: -0.0293
+  bearing_r: -0.0687
+u0433_v3:
+  entry_top: none
+  entry:
+    x: 3.7
+    y: 12.9
+    dir: [-0.651, 0.759]
+  exit:
+    x: 37.4
+    y: 19.1
+    dir: [0.894, -0.447]
+  baseline: -0.014
+  bearing_r: -0.0879
+u0491_v3:
+  entry:
+    x: 3.0
+    y: 29.0
+    dir: [-0.734, 0.679]
+  entry_top: none
+  exit:
+    x: 9.7
+    y: 37.9
+    dir: [0.951, -0.309]
+  bearing_r: -0.052
+u0491_v4:
+  entry:
+    x: 4.0
+    y: 35.5
+    dir: [-0.863, 0.506]
+  entry_top: none
+  exit:
+    x: 10.3
+    y: 38.7
+    dir: [0.936, -0.351]
+u0434_v1:
+  entry:
+    x: 13.8
+    y: 22.5
+    dir: [-0.794, 0.608]
+  exit:
+    x: 29.2
+    y: 33.0
+    dir: [0.741, -0.672]
+u0434_v2:
+  entry:
+    x: 6.3
+    y: 21.9
+    dir: [-0.83, 0.557]
+  exit:
+    x: 25.0
+    y: 30.0
+    dir: [0.89, -0.457]
+  baseline: 0.0288
+u0434_v3:
+  entry:
+    x: 19.5
+    y: 24.8
+    dir: [-0.705, 0.709]
+  exit:
+    x: 35.4
+    y: 33.4
+    dir: [0.802, -0.597]
+u0434_v4:
+  exit:
+    x: 38.8
+    y: 33.4
+    dir: [0.936, -0.351]
+  entry:
+    x: 22.8
+    y: 23.1
+    dir: [-0.82, 0.573]
+  bearing_r: -0.0084
+u0435_v4:
+  entry:
+    x: 6.3
+    y: 27.8
+    dir: [-0.898, 0.439]
+  exit:
+    x: 36.1
+    y: 33.0
+    dir: [0.8, -0.6]
+u0454_v1:
+  exit:
+    x: 28.8
+    y: 32.7
+    dir: [0.97, -0.243]
+  entry:
+    x: 10.7
+    y: 16.7
+    dir: [-0.564, 0.826]
+  bearing_r: 0.0093
+u0454_v2:
+  entry:
+    x: 12.7
+    y: 12.3
+    dir: [-0.764, 0.645]
+  exit:
+    x: 20.7
+    y: 31.0
+    dir: [0.992, -0.124]
+  bearing_r: 0.0094
+u0454_v3:
+  entry:
+    x: 20.8
+    y: 7.6
+    dir: [-0.898, 0.439]
+  entry_type: tail
+u0454_v4:
+  entry:
+    x: 15.9
+    y: 8.9
+    dir: [-0.869, 0.495]
+  entry_top: none
+  entry_type: tail
+u0436_v1:
+  entry:
+    x: 5.1
+    y: 17.6
+    dir: [-0.534, 0.845]
+  entry_top: none
+  exit:
+    x: 47.3
+    y: 39.3
+    dir: [0.848, -0.53]
+  entry_type: top
+u0438_v1:
+  entry:
+    x: 12.6
+    y: 4.4
+    dir: [-0.898, 0.439]
+  exit:
+    x: 40.1
+    y: 25.0
+    dir: [0.919, -0.394]
+  entry_type: tail
+  bearing_r: -0.0258
+  exclude: true
+u0438_v2:
+  entry:
+    x: 13.6
+    y: 7.6
+    dir: [-0.898, 0.439]
+  entry_type: tail
+u0438_v3:
+  entry:
+    x: 11.8
+    y: 5.7
+    dir: [-0.898, 0.439]
+  entry_type: tail
+u0438_v4:
+  entry:
+    x: 10.4
+    y: 5.6
+    dir: [-0.89, 0.457]
+  exit:
+    x: 33.0
+    y: 16.7
+    dir: [0.97, -0.243]
+  baseline: -0.0239
+u0456_v1:
+  entry:
+    x: 12.9
+    y: 16.9
+    dir: [-0.896, 0.444]
+  exit:
+    x: 12.7
+    y: 30.6
+    dir: [0.898, -0.439]
+u0456_v2:
+  entry:
+    x: 14.1
+    y: 4.0
+    dir: [-0.825, 0.565]
+  exit:
+    x: 17.2
+    y: 19.0
+    dir: [0.953, -0.303]
+u0456_v3:
+  entry:
+    x: 13.3
+    y: 4.4
+    dir: [-0.898, 0.439]
+  exit:
+    x: 12.5
+    y: 20.2
+    dir: [0.964, -0.267]
+u0456_v4:
+  entry_top: none
+  entry:
+    x: 12.5
+    y: 15.4
+    dir: [-0.906, 0.424]
+  exit:
+    x: 14.5
+    y: 32.7
+    dir: [0.898, -0.439]
+u0457_v1:
+  entry:
+    x: 12.2
+    y: 19.1
+    dir: [-0.876, 0.482]
+  exit:
+    x: 20.8
+    y: 32.0
+    dir: [0.814, -0.581]
+u0457_v2:
+  exit:
+    x: 18.4
+    y: 32.3
+    dir: [0.97, -0.243]
+  entry:
+    x: 9.0
+    y: 17.0
+    dir: [-0.87, 0.493]
+u0457_v3:
+  entry:
+    x: 12.9
+    y: 20.5
+    dir: [-0.761, 0.649]
+  exit:
+    x: 16.6
+    y: 33.2
+    dir: [0.898, -0.439]
+u0457_v4:
+  entry:
+    x: 13.0
+    y: 22.0
+    dir: [-0.898, 0.439]
+u0436_v2:
+  entry:
+    x: 8.5
+    y: 12.3
+    dir: [-0.7, 0.714]
+  entry_top: none
+  exit:
+    x: 55.4
+    y: 29.3
+    dir: [0.814, -0.581]
+u0436_v3:
+  entry:
+    x: 5.6
+    y: 13.3
+    dir: [-0.795, 0.607]
+  entry_top: none
+  exit:
+    x: 56.3
+    y: 26.0
+    dir: [0.894, -0.447]
+u0436_v4:
+  entry_top: none
+  entry:
+    x: 11.8
+    y: 6.5
+    dir: [-0.707, 0.707]
+  exit:
+    x: 54.2
+    y: 30.4
+    dir: [0.832, -0.555]
+u0437_v1:
+  entry: none
+  exit:
+    x: 37.6
+    y: 32.9
+    dir: [0.567, -0.823]
+u0437_v2:
+  entry: none
+  exit:
+    x: 34.8
+    y: 31.8
+    dir: [0.651, -0.759]
+u0437_v3:
+  exit:
+    x: 42.7
+    y: 32.3
+    dir: [0.707, -0.707]
+  entry: none
+  bearing_r: -0.0437
+u0437_v4:
+  entry:
+    x: 19.0
+    y: 7.4
+    dir: [-0.632, 0.775]
+  exit:
+    x: 41.1
+    y: 25.3
+    dir: [0.8, -0.6]
+  bearing_r: -0.0455
+u0439_v1:
+  entry:
+    x: 9.9
+    y: 21.6
+    dir: [-0.831, 0.556]
+  entry_top: none
+  exit:
+    x: 37.8
+    y: 32.6
+    dir: [0.833, -0.553]
+u0439_v2:
+  entry:
+    x: 11.3
+    y: 26.0
+    dir: [-0.687, 0.727]
+  exit:
+    x: 39.6
+    y: 38.4
+    dir: [0.627, -0.779]
+  entry_top: none
+u0439_v3:
+  entry:
+    x: 8.0
+    y: 30.1
+    dir: [-0.779, 0.627]
+  exit:
+    x: 40.9
+    y: 34.6
+    dir: [0.894, -0.447]
+  entry_top: none
+u0439_v4:
+  entry:
+    x: 11.0
+    y: 22.0
+    dir: [-0.76, 0.649]
+  exit:
+    x: 38.6
+    y: 31.9
+    dir: [0.8, -0.6]
+  entry_top: none
+u043a_v1:
+  entry_top: none
+  entry:
+    x: 12.4
+    y: 17.7
+    dir: [-0.759, 0.651]
+  exit:
+    x: 33.4
+    y: 31.9
+    dir: [0.938, -0.347]
+u043a_v2:
+  entry_top: none
+  entry:
+    x: 13.2
+    y: 8.9
+    dir: [-0.581, 0.814]
+  exit:
+    x: 35.9
+    y: 27.3
+    dir: [0.899, -0.439]
+u043a_v3:
+  entry_top: none
+  entry:
+    x: 12.1
+    y: 14.1
+    dir: [-0.62, 0.785]
+  exit:
+    x: 42.6
+    y: 27.3
+    dir: [0.862, -0.507]
+u043a_v4:
+  exit:
+    x: 49.2
+    y: 18.7
+    dir: [0.848, -0.53]
+  entry:
+    x: 13.1
+    y: 9.6
+    dir: [-0.447, 0.894]
+u043b_v1:
+  entry:
+    x: 6.3
+    y: 22.1
+    dir: [-0.5, 0.866]
+  exit:
+    x: 37.6
+    y: 23.9
+    dir: [0.921, -0.39]
+  bearing_l: -0.0179
+  baseline: -0.0274
+u043b_v2:
+  exit:
+    x: 46.6
+    y: 21.4
+    dir: [0.848, -0.53]
+  entry:
+    x: 5.9
+    y: 23.6
+    dir: [-0.832, 0.555]
+  bearing_r: -0.0775
+  baseline: -0.0446
+u043b_v3:
+  entry:
+    x: 5.0
+    y: 23.6
+    dir: [-0.759, 0.651]
+  exit:
+    x: 41.6
+    y: 24.4
+    dir: [0.97, -0.243]
+  bearing_r: -0.0219
+u043b_v4:
+  entry:
+    x: 4.0
+    y: 23.0
+    dir: [-0.723, 0.691]
+  exit:
+    x: 40.6
+    y: 29.1
+    dir: [0.894, -0.447]
+  bearing_r: -0.0371
+u043c_v1:
+  entry:
+    x: 4.0
+    y: 26.0
+    dir: [-0.544, 0.839]
+  entry_top: none
+  baseline: -0.0852
+u043c_v2:
+  entry:
+    x: 3.2
+    y: 19.5
+    dir: [-0.491, 0.871]
+  entry_top: none
+  baseline: -0.0249
+u043c_v3:
+  entry_top: none
+  entry:
+    x: 1.9
+    y: 27.1
+    dir: [-0.868, 0.496]
+  exit:
+    x: 52.8
+    y: 24.0
+    dir: [0.936, -0.351]
+  baseline: -0.0724
+u043c_v4:
+  entry:
+    x: 5.0
+    y: 21.5
+    dir: [-0.64, 0.768]
+  entry_top: none
+  baseline: -0.0383
+u043d_v1:
+  entry:
+    x: 16.3
+    y: 11.6
+    dir: [-0.718, 0.696]
+  entry_top: none
+u043d_v2:
+  entry:
+    x: 11.3
+    y: 6.5
+    dir: [-0.898, 0.439]
+  exit:
+    x: 34.5
+    y: 29.1
+    dir: [0.775, -0.632]
+u043d_v3:
+  exit:
+    x: 37.8
+    y: 29.1
+    dir: [0.97, -0.243]
+  entry_top: none
+  entry:
+    x: 19.2
+    y: 5.0
+    dir: [-0.765, 0.644]
+u043d_v4:
+  entry_top: none
+  entry:
+    x: 15.7
+    y: 1.8
+    dir: [-0.394, 0.919]
+  exit:
+    x: 39.5
+    y: 27.3
+    dir: [0.901, -0.434]
+u043e_v4:
+  entry:
+    x: 11.8
+    y: 14.4
+    dir: [-0.898, 0.439]
+  exit:
+    x: 21.3
+    y: 29.6
+    dir: [0.898, -0.439]
+  bearing_l: -0.0516
+u043f_v1:
+  entry_top: none
+  entry:
+    x: 12.1
+    y: 3.4
+    dir: [-0.351, 0.936]
+  bearing_r: -0.0795
+u043f_v2:
+  entry_top: none
+  entry:
+    x: 12.6
+    y: 5.3
+    dir: [-0.53, 0.848]
+  exit:
+    x: 46.7
+    y: 17.0
+    dir: [0.707, -0.707]
+  bearing_r: -0.1476
+u043f_v3:
+  entry_top: none
+  entry:
+    x: 11.8
+    y: 7.6
+    dir: [-0.6, 0.8]
+  exit:
+    x: 44.8
+    y: 24.6
+    dir: [0.859, -0.512]
+  bearing_r: -0.0372
+u043f_v4:
+  entry:
+    x: 13.3
+    y: 9.0
+    dir: [-0.711, 0.704]
+  exit:
+    x: 50.7
+    y: 17.1
+    dir: [0.894, -0.447]
+  bearing_r: -0.0921
+u0440_v1:
+  entry:
+    x: 15.0
+    y: 6.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 42.4
+    y: 23.2
+    dir: [0.913, -0.407]
+  bearing_r: -0.0332
+  bearing_l: -0.0249
+u0440_v2:
+  entry:
+    x: 16.2
+    y: 6.0
+    dir: [-0.292, 0.956]
+  exit:
+    x: 46.0
+    y: 19.0
+    dir: [0.936, -0.351]
+  bearing_l: -0.0357
+  bearing_r: -0.0524
+u0440_v3:
+  entry:
+    x: 18.9
+    y: 9.2
+    dir: [-0.44, 0.898]
+  bearing_r: -0.0704
+  bearing_l: -0.0269
+u0440_v4:
+  entry:
+    x: 22.8
+    y: 9.5
+    dir: [-0.492, 0.87]
+  exit:
+    x: 57.5
+    y: 15.7
+    dir: [0.848, -0.53]
+  bearing_l: -0.0176
+  bearing_r: -0.1016
+u0441_v1:
+  entry:
+    x: 14.1
+    y: 9.7
+    dir: [-0.827, 0.563]
+  exit:
+    x: 30.7
+    y: 25.8
+    dir: [0.894, -0.447]
+u0441_v2:
+  entry:
+    x: 12.8
+    y: 8.4
+    dir: [-0.775, 0.632]
+u0441_v3:
+  entry:
+    x: 15.3
+    y: 10.3
+    dir: [-0.898, 0.439]
+  exit:
+    x: 25.3
+    y: 29.3
+    dir: [0.877, -0.481]
+u0441_v4:
+  entry:
+    x: 11.0
+    y: 7.7
+    dir: [-0.882, 0.471]
+  exit:
+    x: 27.4
+    y: 31.3
+    dir: [0.894, -0.447]
+u0442_v1:
+  entry_top: none
+  entry:
+    x: 9.9
+    y: 4.8
+    dir: [-0.351, 0.936]
+  exit:
+    x: 50.6
+    y: 22.0
+    dir: [0.925, -0.381]
+u0442_v2:
+  entry_top: none
+  entry:
+    x: 11.1
+    y: 5.1
+    dir: [-0.447, 0.894]
+  exit:
+    x: 48.7
+    y: 20.1
+    dir: [0.888, -0.46]
+  bearing_r: 0.0175
+u0442_v3:
+  entry_top: none
+  entry:
+    x: 10.5
+    y: 5.3
+    dir: [-0.579, 0.816]
+  exit:
+    x: 44.8
+    y: 24.8
+    dir: [0.895, -0.447]
+u0442_v4:
+  entry_top: none
+  entry:
+    x: 10.7
+    y: 1.9
+    dir: [-0.371, 0.929]
+  exit:
+    x: 49.7
+    y: 21.6
+    dir: [0.844, -0.537]
+u0443_v1:
+  entry:
+    x: 20.3
+    y: 3.4
+    dir: [-0.898, 0.439]
+  exit:
+    x: 35.3
+    y: 27.2
+    dir: [0.858, -0.513]
+  bearing_l: -0.0482
+u0443_v2:
+  entry:
+    x: 27.0
+    y: 4.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 39.7
+    y: 33.3
+    dir: [0.898, -0.439]
+  bearing_l: -0.0395
+u0443_v3:
+  entry:
+    x: 26.0
+    y: 5.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 41.2
+    y: 34.0
+    dir: [0.898, -0.439]
+  bearing_l: -0.0775
+u0443_v4:
+  entry:
+    x: 27.0
+    y: 10.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 44.7
+    y: 32.7
+    dir: [0.898, -0.439]
+  bearing_l: -0.0574
+u0444_v1:
+  exit:
+    x: 45.1
+    y: 22.3
+    dir: [0.898, -0.439]
+  entry:
+    x: 15.9
+    y: 4.3
+    dir: [-0.704, 0.711]
+  bearing_l: -0.1152
+u0444_v2:
+  entry:
+    x: 17.0
+    y: 11.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 47.4
+    y: 29.4
+    dir: [0.898, -0.439]
+  bearing_l: -0.1037
+u0444_v3:
+  entry:
+    x: 18.0
+    y: 8.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 53.5
+    y: 21.9
+    dir: [0.898, -0.439]
+  bearing_l: -0.1284
+u0444_v4:
+  entry:
+    x: 17.0
+    y: 7.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 50.5
+    y: 20.9
+    dir: [0.898, -0.439]
+  bearing_l: -0.1199
+u0445_v1:
+  entry_top: none
+  entry:
+    x: 6.2
+    y: 7.4
+    dir: [-0.808, 0.589]
+  entry_type: tail
+  bearing_r: -0.1203
+u0445_v2:
+  entry_top: none
+  entry:
+    x: 7.5
+    y: 10.0
+    dir: [-0.493, 0.87]
+  exit:
+    x: 46.1
+    y: 24.4
+    dir: [0.936, -0.351]
+  bearing_r: -0.0702
+u0445_v3:
+  entry_top: none
+  entry:
+    x: 7.1
+    y: 9.9
+    dir: [-0.707, 0.707]
+  exit:
+    x: 42.6
+    y: 23.6
+    dir: [0.88, -0.474]
+  bearing_r: -0.1217
+  bearing_l: 0.0025
+u0445_v4:
+  entry_top: none
+  entry:
+    x: 2.9
+    y: 10.3
+    dir: [-0.585, 0.811]
+  exit:
+    x: 45.5
+    y: 20.5
+    dir: [0.814, -0.581]
+  bearing_r: -0.0901
+u0446_v1:
+  entry:
+    x: 14.4
+    y: 6.5
+    dir: [-0.818, 0.575]
+  exit:
+    x: 44.6
+    y: 25.5
+    dir: [0.848, -0.53]
+  bearing_r: -0.1159
+u0446_v2:
+  entry_top: none
+  entry:
+    x: 12.1
+    y: 5.0
+    dir: [-0.789, 0.615]
+  exit:
+    x: 33.0
+    y: 19.2
+    dir: [0.8, -0.6]
+  bearing_r: -0.0363
+u0446_v3:
+  entry:
+    x: 11.7
+    y: 6.4
+    dir: [-0.898, 0.439]
+  bearing_r: -0.0397
+u0446_v4:
+  entry_top: none
+  entry:
+    x: 10.8
+    y: 7.0
+    dir: [-0.707, 0.707]
+  bearing_r: -0.0515
+  exclude: true
+u0447_v1:
+  entry:
+    x: 4.2
+    y: 11.4
+    dir: [-0.653, 0.757]
+  exit:
+    x: 28.7
+    y: 31.6
+    dir: [0.585, -0.811]
+  bearing_l: 0.0259
+  bearing_r: -0.0852
+u0447_v2:
+  entry:
+    x: 6.0
+    y: 5.0
+    dir: [-0.728, 0.686]
+  bearing_r: -0.1427
+  exit:
+    x: 24.5
+    y: 34.5
+    dir: [0.614, -0.79]
+u0447_v3:
+  entry:
+    x: 3.4
+    y: 13.5
+    dir: [-0.27, 0.963]
+  bearing_r: -0.1237
+  exit:
+    x: 34.2
+    y: 37.8
+    dir: [0.448, -0.894]
+  bearing_l: 0.0439
+u0447_v4:
+  entry:
+    x: 1.7
+    y: 9.8
+    dir: [-0.703, 0.711]
+  exit:
+    x: 28.3
+    y: 35.9
+    dir: [0.557, -0.831]
+  bearing_l: 0.0193
+  bearing_r: -0.0296
+u0448_v1:
+  entry_top: none
+  entry:
+    x: 11.9
+    y: 3.0
+    dir: [-0.821, 0.571]
+  exit:
+    x: 52.6
+    y: 22.2
+    dir: [0.944, -0.329]
+  bearing_r: -0.0897
+u0448_v2:
+  entry_top: none
+  entry:
+    x: 11.2
+    y: 5.4
+    dir: [-0.759, 0.651]
+  bearing_r: -0.0107
+u0448_v3:
+  entry:
+    x: 10.2
+    y: 7.2
+    dir: [-0.898, 0.439]
+  bearing_r: -0.124
+  exit:
+    x: 55.8
+    y: 25.3
+    dir: [0.677, -0.736]
+u0448_v4:
+  entry:
+    x: 12.9
+    y: 4.9
+    dir: [-0.898, 0.439]
+  exit:
+    x: 49.2
+    y: 28.3
+    dir: [0.821, -0.57]
+  bearing_r: -0.0248
+u0449_v1:
+  entry:
+    x: 12.0
+    y: 5.0
+    dir: [-0.898, 0.439]
+  exit:
+    x: 55.0
+    y: 24.8
+    dir: [0.791, -0.612]
+u0449_v2:
+  entry:
+    x: 12.8
+    y: 5.9
+    dir: [-0.85, 0.527]
+  exit:
+    x: 60.9
+    y: 20.0
+    dir: [0.834, -0.552]
+u0449_v3:
+  entry:
+    x: 14.0
+    y: 5.8
+    dir: [-0.789, 0.615]
+  exit:
+    x: 69.7
+    y: 27.1
+    dir: [0.791, -0.612]
+  bearing_r: -0.0913
+u0449_v4:
+  entry_top: none
+  entry:
+    x: 10.0
+    y: 3.7
+    dir: [-0.821, 0.571]
+  exit:
+    x: 53.2
+    y: 23.2
+    dir: [0.791, -0.611]
+  bearing_r: -0.0645
+u044c_v1:
+  entry:
+    x: 9.2
+    y: 21.8
+    dir: [-0.74, 0.672]
+  exit: none
+  bearing_l: -0.0264
+  bearing_r: -0.0779
+u044c_v2:
+  entry:
+    x: 5.9
+    y: 23.9
+    dir: [-0.514, 0.858]
+  exit: none
+  bearing_r: -0.0414
+u044c_v3:
+  exit: none
+  entry:
+    x: 5.7
+    y: 20.4
+    dir: [-0.345, 0.939]
+  bearing_r: -0.05
+u044c_v4:
+  entry:
+    x: 7.9
+    y: 25.1
+    dir: [-0.672, 0.74]
+  exit: none
+  bearing_r: -0.0614
+u044e_v1:
+  entry:
+    x: 14.4
+    y: 5.0
+    dir: [-0.707, 0.707]
+  entry_top: none
+  exit:
+    x: 37.7
+    y: 25.7
+    dir: [0.898, -0.439]
+  bearing_r: -0.0175
+  bearing_l: -0.0452
+  baseline: 0.0794
+u044e_v2:
+  entry_top: none
+  entry:
+    x: 13.8
+    y: 9.5
+    dir: [-0.402, 0.916]
+  exit:
+    x: 39.3
+    y: 26.4
+    dir: [0.944, -0.33]
+  bearing_l: -0.0836
+  bearing_r: -0.0241
+u044e_v3:
+  entry_top: none
+  entry:
+    x: 13.8
+    y: 3.8
+    dir: [-0.351, 0.936]
+  exit:
+    x: 37.4
+    y: 23.8
+    dir: [0.898, -0.439]
+  bearing_r: -0.0644
+  bearing_l: -0.0882
+u044e_v4:
+  entry_top: none
+  entry:
+    x: 14.7
+    y: 4.0
+    dir: [-0.351, 0.936]
+  exit:
+    x: 40.1
+    y: 22.2
+    dir: [0.898, -0.439]
+  bearing_l: -0.0478
+  bearing_r: -0.0148
+u044f_v1:
+  entry:
+    x: 4.0
+    y: 31.0
+    dir: [-0.696, 0.718]
+  entry_top: none
+  exit:
+    x: 43.6
+    y: 40.9
+    dir: [0.778, -0.628]
+  exclude: true
+u044f_v2:
+  entry:
+    x: 7.2
+    y: 27.9
+    dir: [-0.644, 0.765]
+  exit:
+    x: 41.4
+    y: 33.1
+    dir: [0.791, -0.612]
+  bearing_r: -0.01
+u044f_v3:
+  entry:
+    x: 4.2
+    y: 31.1
+    dir: [-0.581, 0.814]
+  exit:
+    x: 50.8
+    y: 26.3
+    dir: [0.64, -0.769]
+  bearing_r: -0.0452
+  bearing_l: -0.0664
+  baseline: -0.0161
+u044f_v4:
+  entry:
+    x: 3.8
+    y: 34.9
+    dir: [0.112, -0.994]
+  entry_top: none
+  exit:
+    x: 36.0
+    y: 34.0
+    dir: [0.432, -0.902]
+  bearing_l: -0.0206
+  bearing_r: -0.047
+  baseline: 0.033
+u002c_v1: {bearing_l: -0.2466, bearing_r: 0.0221}
+u002c_v2: {bearing_l: -0.1498}
+u002c_v3: {bearing_l: -0.1604}
+u002e_v2: {bearing_l: -0.0102, bearing_r: -0.0168}

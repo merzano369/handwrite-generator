@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор гліфів</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Редактор гліфів</h1>
+  <nav class="tabs">
+    <button data-tab="metrics" class="tab active">Відступи й метрики</button>
+    <button data-tab="points" class="tab">Точки з'єднань</button>
+  </nav>
+  <span class="grow"></span>
+  <span id="dirty" class="dirty" hidden>● незбережені зміни: <b id="dirtyN">0</b></span>
+  <button id="undo" title="Ctrl+Z (у будь-якій розкладці)">↶ Скасувати</button>
+  <button id="redo" title="Ctrl+Y">↷ Повторити</button>
+  <button id="save" class="primary" title="Ctrl+S">Зберегти</button>
+  <span id="status" class="status">завантаження…</span>
+</header>
+<main>
+  <aside id="left">
+    <div class="filters">
+      <input id="filter" placeholder="Символ або id (напр. 1, а, u0430)" autocomplete="off">
+      <select id="clsFilter">
+        <option value="">усі класи</option>
+        <option value="LETTER_CYR">кирилиця (малі)</option>
+        <option value="LETTER">інші букви</option>
+        <option value="DIGIT">цифри</option>
+        <option value="REL">= &lt; ≈ …</option>
+        <option value="BIN">+ − · …</option>
+        <option value="PUNCT">розділові</option>
+        <option value="OPEN">відкривні дужки</option>
+        <option value="CLOSE">закривні дужки</option>
+        <option value="BAR">|</option>
+        <option value="WORD">слова з банку</option>
+        <option value="FUNC">функції</option>
+        <option value="SYMBOL">інші символи</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="onlyManual"> лише з правками</label>
+      <label class="chk"><input type="checkbox" id="showExcluded" checked> показувати виключені</label>
+    </div>
+    <div class="selinfo">Вибрано: <b id="selN">0</b>
+      <button id="selAll" title="виділити всі видимі (Ctrl+A)">усі видимі</button>
+      <button id="selNone">зняти</button>
+    </div>
+    <p class="hint">Клік — один гліф; Shift+клік — діапазон; Ctrl+клік — додати/прибрати.</p>
+    <div id="grid"></div>
+  </aside>
+
+  <section id="center">
+    <div class="title" id="gname">—</div>
+    <div id="metricsView">
+      <canvas id="mcv" width="620" height="520"></canvas>
+      <div id="tiles"></div>
+      <p class="hint">Тягніть <span class="sw bl"></span> ліву / <span class="sw br"></span> праву межу місця
+        (bearing) і <span class="sw base"></span> базову лінію. Помаранчевий контур — край чорнила, від якого
+        рахується відступ.</p>
+    </div>
+    <div id="pointsView" hidden>
+      <canvas id="pcv" width="620" height="520"></canvas>
+      <p class="hint">Перетягніть кружечок — точка; квадратик на кінці стрілки — напрямок хвостика.
+        Клік на порожньому місці ставить <b>активну</b> точку.</p>
+      <div class="legend">
+        <span><i class="dot entry"></i>вхід</span>
+        <span><i class="dot exit"></i>вихід</span>
+        <span><i class="dot entry_top"></i>вхід після верхнього виходу</span>
+        <span><i class="dot ghost"></i>автоматична</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="right">
+    <div id="metricsPanel">
+      <div class="box">
+        <div class="row"><b>Область правки:</b>
+          <label class="chk"><input type="radio" name="scope" value="variant" checked> цей варіант</label>
+          <label class="chk"><input type="radio" name="scope" value="key"> усі варіанти символу</label>
+        </div>
+        <p class="hint">Стрілки ←/→ змінюють активне поле для всіх вибраних (Shift — більший крок).
+          Q, W, E, R — вибрати поле.</p>
+      </div>
+      <div id="mfields"></div>
+      <div class="box">
+        <label class="chk"><input type="checkbox" id="excl"> не використовувати (exclude)</label>
+        <div id="exclNote" class="hint"></div>
+      </div>
+      <div class="buttons">
+        <button id="resetMetrics">Скинути відступи й метрики</button>
+      </div>
+    </div>
+    <div id="pointsPanel" hidden></div>
+
+    <div class="ptitle">Прев'ю в тексті <span class="hint">(вибрані гліфи; з'єднання без випадкових відривів)</span></div>
+    <img id="preview" alt="">
+    <textarea id="ptext" rows="2" placeholder="Свій тестовий рядок, напр.: Знайти: $M(X)=1,06$ кг"></textarea>
+  </section>
+</main>
+<script src="/app.js"></script>
+<script src="/metrics.js"></script>
+<script src="/points.js"></script>
+</body>
+</html>

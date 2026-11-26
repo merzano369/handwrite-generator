@@ -1,0 +1,10 @@
+numpy
+opencv-contrib-python>=4.8
+pillow
+scipy
+sympy
+reportlab
+pylatexenc
+pyyaml
+pymupdf
+pytest

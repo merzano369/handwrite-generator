@@ -1,0 +1,22 @@
+% Регресійний тест верстальника: усі конструкції з етапу 4.
+11. X – маса коробки; $a=M(X)=1,06$ кг; $P(X<1)=0,05$
+$\sigma=?$ ; $X\sim N(a;\sigma)$.
+Знайти: $F(x), M(X), D(X), \sigma(X), x_{0,75}$.
+@at(0.3) $\boxed{P(\alpha<X<\beta)=\varphi\left(\frac{\beta-a}{\sigma}\right)-\varphi\left(\frac{\alpha-a}{\sigma}\right)}$
+$\varphi(-x)=-\varphi(x)$, $\varphi(+\infty)=0,5$ – ф. непарна
+$P(X<1)=\varphi\left(\frac{1-1,06}{\sigma}\right)-\varphi(-\infty)=\varphi\left(-\frac{0,06}{\sigma}\right)+0,5=0,5-\varphi\left(\frac{0,06}{\sigma}\right)=0,05$
+@right $\varphi(1,645)\approx0,45\Rightarrow\frac{0,06}{\sigma}=1,645$
+@right $\sigma=\frac{0,06}{1,645}\approx0,0365$ кг
+$F(x)=\int_{-\infty}^{x}f(t)dt$
+якщо $x\le0$: $F(x)=\int_{-\infty}^{x}0dt=0$
+якщо $0<x\le\pi$:
+$F(x)=\int_{-\infty}^{0}0dt+\frac{1}{2}\int_{0}^{x}\sin t\,dt=-\frac{1}{2}\cos t\Big|_{0}^{x}=\frac{1}{2}(1-\cos x)$
+@center $F(x)=\begin{cases}0, & x\le0\\ \frac{1}{2}(1-\cos x), & 0<x\le\pi\\ 1, & x>\pi\end{cases}$
+$M(X)=\frac{1}{2}\int_{0}^{\pi}x\sin x\,dx=\parts{u=x}{du=dx}{dv=\sin x\,dx}{v=-\cos x}=\frac{1}{2}\left(-x\cos x\Big|_{0}^{\pi}+\int_{0}^{\pi}\cos x\,dx\right)=\frac{1}{2}(\pi+0)=\frac{\pi}{2}\approx1,571$
+$D(X)=M(X^2)-(M(X))^2$, $e^{-x}$, $\frac{\frac{1}{2}}{1+\frac{x}{3}}\ne0$
+$\sigma(X)=\sqrt{D(X)}=\sqrt{\frac{c^2}{2}}=\frac{c}{\sqrt{2}}\approx0,707c$, $x\in(-c;c)$, $\sum p_i=1$
+$F(x)=\frac{1}{\pi}\arcsin\frac{x}{c}+\frac{1}{2}$, $\ln 2\approx0,693$, $x\ge0$, тобто $x_p$, $\text{де } x>0$
+$M(X^2)=\frac{1}{\pi}\int_{-c}^{c}\frac{x^2dx}{\sqrt{c^2-x^2}}=\bracket{x=c\sin t, & dx=c\cos t\,dt\\ \sqrt{c^2-x^2}=c\cos t\\ x=-c\Rightarrow t=-\frac{\pi}{2}, & x=c\Rightarrow t=\frac{\pi}{2}}=$
+$\rowtable{X|0|1|2|3}{P|0,028|0,306|0,504|0,162}$
+17. @center $f(x)=\begin{cases}0, & x<0\\ \frac{1}{2}\sin x, & 0\le x\le\pi\\ 0, & x>\pi\end{cases}$ @rightlow Знайти: $F(x), M(X), D(X), \sigma(X)$.
+відповідає $(55;+\infty)$; того, що похибка не перевищує 4 мВ
