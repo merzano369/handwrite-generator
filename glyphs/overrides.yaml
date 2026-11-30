@@ -1230,3 +1230,45 @@ u221a_v3:
     x: 66.2
     y: 8.7
     dir: [0.706, 0.708]
+5_v1: {baseline: -0.0868}
+5_v3: {baseline: -0.0728}
+6_v6: {baseline: -0.0757}
+4_v6: {baseline: -0.0847}
+4_v5: {baseline: -0.0654}
+3_v5: {baseline: -0.0522}
+3_v4: {baseline: -0.0623}
+3_v2: {baseline: -0.0362}
+2_v5: {baseline: -0.0966}
+2_v4: {baseline: -0.0654}
+2_v2: {baseline: 0.0845}
+2_v1: {baseline: 0.1655}
+7_v5: {baseline: -0.0515}
+8_v2: {baseline: 0.0455}
+8_v4: {baseline: 0.1107}
+8_v5: {baseline: 0.1164}
+8_v6: {baseline: 0.1212}
+9_v3: {baseline: 0.0511}
+9_v4: {baseline: 0.0508, top: 0.5189}
+9_v6: {baseline: -0.0296}
+u0029_v1: {baseline: 0.0349}
+u0029_v2: {baseline: 0.0329}
+u0029_v3: {baseline: 0.0329}
+u005d_v1: {baseline: 0.0948}
+u005d_v2: {baseline: 0.0345}
+u0029_h2_v2: {baseline: -0.0803}
+u0029_h2_v3: {baseline: -0.0298}
+u005d_h2_v1: {baseline: -0.1046}
+u0028_v1: {baseline: 0.0322}
+u0028_v2: {baseline: 0.0583}
+u0028_v3: {baseline: -0.0275}
+u005b_v3: {baseline: 0.0608}
+u007b_h3_v1: {baseline: 0.0495}
+u007b_h3_v3: {baseline: 0.0685}
+u0028_h2_v1: {baseline: 0.0892}
+u0028_h2_v2: {baseline: -0.3}
+u007c_v1: {baseline: 0.0981}
+u007c_v2: {baseline: -0.0299}
+u007c_v3: {baseline: -0.0274}
+u007c_h2_v1: {baseline: 0.1995}
+u007c_h2_v3: {baseline: 0.0816, top: 2.062}
+w_sin_v3: {top: 0.4499}

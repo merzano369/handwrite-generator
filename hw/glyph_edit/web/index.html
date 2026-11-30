@@ -52,7 +52,7 @@
 
   <section id="center">
     <div class="title" id="gname">—</div>
-    <div id="metricsView">
+    <div id="metricsView" data-tab-for="metrics">
       <canvas id="mcv" width="620" height="520"></canvas>
       <div id="tiles"></div>
       <p class="hint">Тягніть <span class="sw bl"></span> ліву / <span class="sw br"></span> праву межу місця
@@ -60,7 +60,7 @@
         (пунктир — авто, верх чорнила; суцільна — задана вручну). Помаранчевий контур — край чорнила, від якого
         рахується відступ.</p>
     </div>
-    <div id="pointsView" hidden>
+    <div id="pointsView" data-tab-for="points" hidden>
       <canvas id="pcv" width="620" height="520"></canvas>
       <p class="hint">Перетягніть кружечок — точка; квадратик на кінці стрілки — напрямок хвостика.
         Клік на порожньому місці ставить <b>активну</b> точку.</p>
@@ -74,7 +74,7 @@
   </section>
 
   <section id="right">
-    <div id="metricsPanel">
+    <div id="metricsPanel" data-tab-for="metrics">
       <div class="box">
         <div class="row"><b>Область правки:</b>
           <label class="chk"><input type="radio" name="scope" value="variant" checked> цей варіант</label>
@@ -92,17 +92,20 @@
         <button id="resetMetrics">Скинути відступи й метрики</button>
       </div>
     </div>
-    <div id="pointsPanel" hidden></div>
-    <div id="paramsPanel"></div>
+    <div id="pointsPanel" data-tab-for="points" hidden></div>
+    <div data-tab-for="metrics points">
+      <div id="paramsPanel"></div>
 
-    <div class="ptitle">Прев'ю в тексті <span class="hint">(вибрані гліфи; з'єднання без випадкових відривів)</span></div>
-    <img id="preview" alt="">
-    <textarea id="ptext" rows="2" placeholder="Свій тестовий рядок, напр.: Знайти: $M(X)=1,06$ кг"></textarea>
+      <div class="ptitle">Прев'ю в тексті <span class="hint">(вибрані гліфи; з'єднання без випадкових відривів)</span></div>
+      <img id="preview" alt="">
+      <textarea id="ptext" rows="2" placeholder="Свій тестовий рядок, напр.: Знайти: $M(X)=1,06$ кг"></textarea>
+    </div>
   </section>
 </main>
 <script src="/app.js"></script>
 <script src="/metrics.js"></script>
 <script src="/points.js"></script>
 <script src="/params.js"></script>
+<script src="/paramtab.js"></script>
 </body>
 </html>

@@ -28,6 +28,10 @@ from .fields.top import TopFields
 from .params import ConfigParams
 from .store import OverridesStore
 
+FRAC_PREVIEW = [r"$\frac{1}{2}$ $\frac{x-a}{\sigma}$ $\frac{3}{4}+\frac{5}{6}=\frac{19}{12}$ $D(X)=\frac{4-\pi}{2}a^2$",
+                r"$2\varphi\left(\frac{\delta}{5}\right)=0,9973$ $e^{-\frac{x^2}{2}}$ $\sqrt{\frac{c^2}{2}}$",
+                r"$=\frac{1}{\pi}\int_{-\frac{\pi}{2}}^{\frac{\pi}{2}}\frac{1-\cos2t}{2}dt$"]
+
 ROOF_PREVIEW = [r"$\sqrt{2}$ $\sqrt{D(X)}$ $\sqrt{a^2-x^2}$ $\sqrt{0,0384}$",
                 r"$\sqrt{\frac{c^2}{2}}$ $\sqrt{(x_1-x_2)^2+(y_1-y_2)^2}$"]
 
@@ -65,7 +69,11 @@ DEFAULTS = {
             "|@2": ROOF_PREVIEW,
         },
     },
-    "params": [                       # параметри модулів (config/<config>.yaml → section): повзунки з прев'ю
+    "param_tabs": [                   # окремі вкладки параметрів модулів: прев'ю — свої рядки (розмітка як у solutions/)
+        {"id": "frac", "title": "Дріб", "step": 150, "preview": FRAC_PREVIEW},
+    ],
+    "params": [                       # параметри модулів (config/<config>.yaml → section): повзунки з прев'ю;
+                                      # glyphs — біля яких гліфів показувати, tab — на якій вкладці (param_tabs)
         {"id": "sqrt_roof", "title": "Дах кореня", "config": "typeset", "section": "sqrt_roof",
          "glyphs": ["√", "|@2"],
          "keys": {
@@ -80,6 +88,42 @@ DEFAULTS = {
              "tilt": {"label": "нахил", "min": -0.1, "max": 0.1, "step": 0.002},
              "tilt_sd": {"label": "випадковий нахил", "min": 0.0, "max": 0.05, "step": 0.001},
              "density": {"label": "чорнило", "min": 0.3, "max": 1.5, "step": 0.01},
+         }},
+        {"id": "frac_parts", "title": "Чисельник і знаменник", "config": "typeset", "section": "frac", "tab": "frac",
+         "keys": {
+             "num_scale": {"label": "розмір чисельника", "min": 0.4, "max": 1.2, "step": 0.01},
+             "den_scale": {"label": "розмір знаменника", "min": 0.4, "max": 1.2, "step": 0.01},
+             "num_gap": {"label": "риска → чисельник", "min": 0.0, "max": 0.3, "step": 0.005},
+             "den_gap": {"label": "риска → знаменник", "min": 0.0, "max": 0.3, "step": 0.005},
+         }},
+        {"id": "frac_bar", "title": "Риска: розмір і місце", "config": "typeset", "section": "frac", "tab": "frac",
+         "keys": {
+             "bar_width": {"label": "товщина", "min": 0.01, "max": 0.12, "step": 0.002},
+             "bar_h": {"label": "висота над лінією рядка", "min": 0.2, "max": 0.7, "step": 0.005},
+             "over_l": {"label": "виступ ліворуч", "min": -0.3, "max": 0.3, "step": 0.005},
+             "over_r": {"label": "виступ праворуч", "min": -0.3, "max": 0.3, "step": 0.005},
+             "min_bar": {"label": "не коротша за", "min": 0.1, "max": 1.0, "step": 0.01},
+             "min_bar_ratio": {"label": "не коротша за частку чорнила", "min": 0.3, "max": 1.2, "step": 0.01},
+             "tilt": {"label": "нахил", "min": -0.1, "max": 0.15, "step": 0.002},
+             "tilt_sd": {"label": "випадковий нахил", "min": 0.0, "max": 0.06, "step": 0.001},
+             "bow_sd": {"label": "прогин", "min": 0.0, "max": 0.03, "step": 0.001},
+             "density": {"label": "чорнило", "min": 0.2, "max": 1.5, "step": 0.01},
+         }},
+        {"id": "frac_line", "title": "Риска: характер лінії", "config": "typeset", "section": "strokes.styles.frac",
+         "tab": "frac",
+         "keys": {
+             "wave_amp": {"label": "хвиля: висота", "min": 0.0, "max": 0.03, "step": 0.001},
+             "wave_len": {"label": "хвиля: довжина", "min": 0.1, "max": 3.0, "step": 0.05, "pair": True},
+             "width_jitter": {"label": "тиск: товщина", "min": 0.0, "max": 0.5, "step": 0.01},
+             "density_jitter": {"label": "тиск: чорнило", "min": 0.0, "max": 0.5, "step": 0.01},
+             "start_len": {"label": "початок: довжина", "min": 0.0, "max": 0.3, "step": 0.005},
+             "start_width": {"label": "початок: товщина", "min": 0.2, "max": 1.5, "step": 0.01},
+             "start_density": {"label": "початок: чорнило", "min": 0.2, "max": 1.5, "step": 0.01},
+             "end_len": {"label": "кінець: довжина спаду", "min": 0.0, "max": 0.4, "step": 0.005},
+             "end_width": {"label": "кінець: товщина", "min": 0.1, "max": 1.5, "step": 0.01},
+             "end_density": {"label": "кінець: чорнило", "min": 0.0, "max": 1.5, "step": 0.01},
+             "flick_len": {"label": "загин: довжина", "min": 0.0, "max": 0.2, "step": 0.005},
+             "flick_deg": {"label": "загин: кут (°)", "min": -45.0, "max": 45.0, "step": 0.5, "pair": True},
          }},
     ],
 }
@@ -126,7 +170,11 @@ class GlyphEditor:
         self.groups = [JoinFields(self.cfg), BearingFields(self.cfg), MetricFields(self.cfg), TopFields(self.cfg)]
         self.field_group = {f: g for g in self.groups for f in g.fields}
         self.params = {p["id"]: ConfigParams(p, setup.cfg, config_dir) for p in self.cfg["params"]
-                       if p["config"] in setup.cfg and p["section"] in setup.cfg[p["config"]]}
+                       if ConfigParams.find(setup.cfg, p["config"], p["section"].split(".")) is not None}
+        self.tabs = {t["id"]: t for t in self.cfg["param_tabs"]}
+        bad = {p.tab for p in self.params.values() if p.tab is not None} - set(self.tabs)
+        if bad:
+            raise C.ConfigError(f"glyph_edit.params: невідомі вкладки {sorted(bad)} (є: {', '.join(self.tabs)})")
         self.keys = {}
         for gid, b in self.lib.base.items():
             self.keys.setdefault(b.key, []).append(gid)
@@ -251,15 +299,38 @@ class GlyphEditor:
         """Прев'ю з НЕзаписаними змінами: вибрані гліфи в рядках-контекстах і у вашому тексті (з'єднання,
         відступи, формули — справжніми модулями); params — незаписані параметри модулів {група: {ключ: число}}.
         Файли не змінюються; бібліотека й конфіги повертаються до збереженого стану."""
+        lines = self.preview_lines(gids) + self._text_lines(text)
+        return self._render(changes, params, gids, lines, self.cfg["preview"]["step"])
+
+    def tab_info(self) -> list[dict]:
+        """Вкладки параметрів для інтерфейсу: назва, групи, рядки прев'ю."""
+        return [{"id": t["id"], "title": t["title"], "preview": list(t["preview"]),
+                 "groups": [pid for pid, p in self.params.items() if p.tab == t["id"]]} for t in self.tabs.values()]
+
+    def tab_preview(self, tab: str, changes: dict | None = None, params: dict | None = None,
+                    text: str | None = None):
+        """Прев'ю вкладки параметрів (напр. «Дріб»): її рядки + ваш текст, з НЕзаписаними параметрами й правками
+        гліфів. Файли не змінюються."""
+        if tab not in self.tabs:
+            raise C.ConfigError(f"невідома вкладка «{tab}» (є: {', '.join(self.tabs)})")
+        t = self.tabs[tab]
+        lines = list(t["preview"]) + self._text_lines(text)
+        return self._render(changes, params, [], lines, t.get("step") or self.cfg["preview"]["step"])
+
+    @staticmethod
+    def _text_lines(text: str | None) -> list[str]:
+        return [ln for ln in (text or "").split("\n") if ln.strip()]
+
+    def _render(self, changes: dict | None, params: dict | None, gids: list[str], lines: list[str], step: float):
         clean = self.clean(changes or {})
         cparams = self.clean_params(params)
         temp = self.store.merged(self.store.load(), clean)
         with ExitStack() as stack:
             for pid, vals in cparams.items():
                 stack.enter_context(self.params[pid].temporarily(vals))
-            return self._preview(temp, gids, text)
+            return self._preview(temp, gids, lines, step)
 
-    def _preview(self, temp: dict, gids: list[str], text: str | None):
+    def _preview(self, temp: dict, gids: list[str], lines: list[str], step: float):
         from ..joins.joiner import Joiner
         from ..pipeline import lines_image
         try:
@@ -274,12 +345,8 @@ class GlyphEditor:
             jc["lift_chance"] = 0.0
             jc["letters"] = {k: {f: v for f, v in rule.items() if f != "lift"} for k, rule in jc["letters"].items()}
             joiner = Joiner(jc, random.Random(1)) if self.S.joiner is not None else None
-            lines = self.preview_lines(gids) + [ln for ln in (text or "").split("\n") if ln.strip()]
-            if not lines:
-                lines = ["—"]
-            p = self.cfg["preview"]
-            return lines_image(self.S, lines, picker=picker, joiner=joiner, seed_key="editor",
-                               width=p["width"], step=p["step"], crop=True, bank=True)
+            return lines_image(self.S, lines or ["—"], picker=picker, joiner=joiner, seed_key="editor",
+                               width=self.cfg["preview"]["width"], step=step, crop=True, bank=True)
         finally:
             self.lib.apply(self.store.load())
 

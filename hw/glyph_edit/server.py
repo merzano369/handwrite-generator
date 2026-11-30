@@ -8,9 +8,11 @@ API (зміни — пакет {ціль: {поле: значення | null}}, 
   GET  /api/glyph/<id>                 картка: шари правок, точки, контур чорнила, метрики, верхня межа
   GET  /api/img/<id>.png[?axis=0]      гліф (сірим), вісь штриха, базова лінія
   GET  /api/params                     групи параметрів модулів (напр. дах кореня): межі, поточні значення
+  GET  /api/tabs                       вкладки параметрів (напр. «Дріб»): назва, групи, рядки прев'ю
   POST /api/preview  {changes, gids, text, params}   прев'ю з НЕзаписаними змінами (і параметрами) → PNG
   POST /api/save     {changes}               записати (атомарно, з резервною копією)
   POST /api/params/save {params}             записати параметри модулів у config/*.yaml (коментарі зберігаються)
+  POST /api/tab_preview {tab, changes, params, text}   прев'ю вкладки параметрів з НЕзаписаними значеннями → PNG
   POST /api/reset    {targets, fields}       повернути автоматичні/успадковані значення
 """
 from __future__ import annotations
@@ -31,7 +33,7 @@ from .editor import GlyphEditor, png_bytes
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
-STATIC = ("index.html", "app.js", "style.css", "points.js", "metrics.js", "params.js")
+STATIC = ("index.html", "app.js", "style.css", "points.js", "metrics.js", "params.js", "paramtab.js")
 
 
 def glyph_image(editor: GlyphEditor, gid: str, with_axis: bool = True) -> np.ndarray:
@@ -88,6 +90,8 @@ def make_handler(editor: GlyphEditor):
                             return self._json(editor.list())
                         if path == "/api/params":
                             return self._json([p.describe() for p in editor.params.values()])
+                        if path == "/api/tabs":
+                            return self._json(editor.tab_info())
                         if path.startswith("/api/glyph/"):
                             return self._json(editor.card(path.split("/api/glyph/", 1)[1]))
                         if path.startswith("/api/img/"):
@@ -101,6 +105,10 @@ def make_handler(editor: GlyphEditor):
                         if path == "/api/preview":
                             img = editor.preview(b.get("changes") or {}, b.get("gids") or [], b.get("text"),
                                                  b.get("params") or {})
+                            return self._send(200, png_bytes(img), "image/png")
+                        if path == "/api/tab_preview":
+                            img = editor.tab_preview(b.get("tab") or "", b.get("changes") or {}, b.get("params") or {},
+                                                     b.get("text"))
                             return self._send(200, png_bytes(img), "image/png")
                         if path == "/api/save":
                             return self._json(editor.save(b.get("changes") or {}))

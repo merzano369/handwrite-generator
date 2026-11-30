@@ -64,7 +64,15 @@ canvas { border: 1px solid #dde1e8; background: #fff; display: block; }
 #ptext { width: 100%; margin-top: 6px; font-size: 13px; padding: 5px; border: 1px solid #c5cad3; border-radius: 6px; }
 .rule { color: #555; font-size: 12.5px; margin-top: 6px; }
 /* параметри модулів (params.js) */
-.params .prow { display: grid; grid-template-columns: 11em 1fr 5.5em 2em; gap: 6px; align-items: center; margin: 3px 0; }
+.params .prow { display: grid; grid-template-columns: 11em 1fr 2em; gap: 6px; align-items: center; margin: 3px 0; }
+.params .prow .pin { display: grid; grid-template-columns: 1fr 5.5em; gap: 6px; align-items: center; }
+.params .prow.pair .pin { grid-template-columns: 1.6em 1fr 5.5em; }
 .params .prow label { font-size: 12px; }
 .params .prow.changed label { color: #b35c00; font-weight: 600; }
 .params .prow input[type=number] { width: 5em; }
+/* вкладки параметрів (paramtab.js) */
+.ptab .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.ptab .pimg { overflow: auto; max-height: calc(100vh - 230px); border: 1px solid #dde1e8; background: #fff; }
+.ptab .pimg img { display: block; }
+.ptab .pimg img.fit { max-width: 100%; }
+.ptab textarea { width: 100%; margin-top: 6px; font-size: 13px; padding: 5px; border: 1px solid #c5cad3; border-radius: 6px; }

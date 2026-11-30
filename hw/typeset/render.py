@@ -108,7 +108,8 @@ def draw_compound(A, comp, geom, line: int, x0_px: float, text_scale: float, ras
             X, Y, th = to_page(geom, line, x0_px, st, it.x, it.y)
             k = st / it.rec.step_px
             raster.draw(A, it.rec, glyph_matrix_xy(it.rec, X, Y, k * it.sx, k * it.sy, th), edge_px=it.edge_px,
-                        thick_k=thick_k(it.sx, it.sy))                   # товщина штриха — як у гліфа рядка
+                        thick_k=thick_k(it.sx, it.sy),                   # товщина штриха — як у гліфа рядка
+                        enlarge=max(it.sx, it.sy))                       # зерно збільшених — дрібне (grain.py)
         elif isinstance(it, SegmentItem):
             draw_segment(A, it, geom, line, x0_px, st, raster)
         elif isinstance(it, StrokeItem) and strokes is not None:

@@ -1,5 +1,6 @@
 // ⑤ Редактор гліфів — спільна частина: список і виділення, чернетка змін, скасування, прев'ю, збереження.
-// Вкладки (metrics.js, points.js) реєструються в Ed.tabs і працюють лише через API нижче.
+// Вкладки (metrics.js, points.js; вкладки параметрів — paramtab.js) реєструються в Ed.tabs і працюють лише
+// через API нижче. Елементи сторінки з data-tab-for="id1 id2" видно лише на цих вкладках.
 // Параметри модулів (params.js; напр. дах кореня) — окрема чернетка Ed.paramDrafts, у прев'ю й збереженні разом.
 "use strict";
 
@@ -63,7 +64,8 @@ const Ed = {
   getParam(id, key) { const d = this.paramDrafts[id]; return d && key in d ? d[key] : this.savedParam(id, key); },
   setParam(id, key, value) {                 // value undefined — повернути збережене
     const d = this.paramDrafts[id] || (this.paramDrafts[id] = {});
-    if (value === undefined || value === this.savedParam(id, key)) delete d[key]; else d[key] = value;
+    if (value === undefined || JSON.stringify(value) === JSON.stringify(this.savedParam(id, key))) delete d[key];
+    else d[key] = value;                     // число або пара [від, до]
     if (!Object.keys(d).length) delete this.paramDrafts[id];
   },
   async loadParams() { this.params = await (await this.api("/api/params")).json(); },
@@ -197,6 +199,8 @@ const Ed = {
   previewTimer: null, previewSeq: 0,
   schedulePreview() { clearTimeout(this.previewTimer); this.previewTimer = setTimeout(() => this.refreshPreview(), 220); },
   async refreshPreview() {
+    const m = this.tabs[this.tab];
+    if (m && m.preview) return m.preview();   // вкладка зі своїм прев'ю (напр. «Дріб»)
     if (!this.sel.length) { $("preview").removeAttribute("src"); return; }
     const seq = ++this.previewSeq;
     const gids = this.focus ? [this.focus, ...this.sel.filter((g) => g !== this.focus)] : this.sel;
@@ -211,9 +215,9 @@ const Ed = {
   setTab(t) {
     this.tab = t;
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
-    $("metricsView").hidden = $("metricsPanel").hidden = t !== "metrics";
-    $("pointsView").hidden = $("pointsPanel").hidden = t !== "points";
+    document.querySelectorAll("[data-tab-for]").forEach((el) => { el.hidden = !el.dataset.tabFor.split(" ").includes(t); });
     this.renderTab();
+    this.schedulePreview();
   },
   renderTab() { const m = this.tabs[this.tab]; if (m) m.render(); if (this.paramsPanel) this.paramsPanel.render(); },
 };
@@ -262,6 +266,7 @@ window.addEventListener("beforeunload", (e) => { if (Ed.dirtyCount()) { e.preven
     Ed.cfg = await (await Ed.api("/api/config")).json();
     Ed.scope = Ed.cfg.default_scope;
     await Ed.loadParams();
+    if (Ed.initParamTabs) await Ed.initParamTabs();
     document.querySelector(`input[name=scope][value=${Ed.scope}]`).checked = true;
     await Ed.loadList();
     Ed.setTab("metrics");

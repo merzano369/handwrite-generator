@@ -28,6 +28,7 @@ import cv2
 import numpy as np
 
 from ..glyphs.library import GlyphLibrary, GlyphRec
+from .grain import DEFAULTS as GRAIN_DEFAULTS, FineGrain
 from .thickness import DEFAULTS as THICKNESS_DEFAULTS, ThicknessCompensator
 
 DEFAULTS = {
@@ -42,6 +43,7 @@ DEFAULTS = {
         "blur_max": 0.0,        # найбільше згладжування (σ, px скану) зменшених гліфів; 0 — не розмивати ніколи
     },
     "thickness": THICKNESS_DEFAULTS,   # компенсація товщини штриха зменшених/збільшених гліфів (thickness.py)
+    "grain": GRAIN_DEFAULTS,           # дрібне зерно збільшених/розтягнутих гліфів — після масштабу (grain.py)
 }
 
 CALIB_KEYS = "абвгдежзиклмнопрстуфхцчшщ0123456789"
@@ -128,6 +130,7 @@ class GlyphRasterizer:
         self.gamma = float(cfg["density_gamma"])
         self.res = cfg["resolution"]
         self.thick = ThicknessCompensator(cfg["thickness"])
+        self.grain = FineGrain(cfg["grain"])
         self._smooth: dict = {}
         self._calib = None          # {"sig":…, "global": E, "glyphs": {id: E | None}}
         self._dirty = False
@@ -199,18 +202,24 @@ class GlyphRasterizer:
         t = float(np.interp(self.res["edge_px"] if edge_px is None else edge_px, row, ts))
         return min(t, float(self.res["blur_max"]))            # зменшені гліфи не розмиваються понад blur_max
 
-    def source(self, rec: GlyphRec, s: float, edge_px: float | None = None, thick_k: float = 1.0):
+    def source(self, rec: GlyphRec, s: float, edge_px: float | None = None, thick_k: float = 1.0,
+               grain_w: float = 0.0):
         """Альфа гліфа для масштабу s (+ відступ pad px з кожного боку під згладжування).
         thick_k — масштаб гліфа відносно гліфа рядка (степінь 0,65; розтягнутий «√» 1,6): товщина штриха
-        повертається до звичайної (компенсація через карту відстаней, thickness.py)."""
+        повертається до звичайної (компенсація через карту відстаней, thickness.py).
+        grain_w — частка згладжування зерна скану (збільшені гліфи, grain.py); 0 — гліф як є."""
         a0 = self.lib.alpha(rec)
-        a, pad0 = self.thick.apply(rec.file, a0, thick_k) if thick_k != 1.0 else (a0, 0)
+        key0 = rec.file
+        if grain_w > 0:
+            a0 = self.grain.smooth(rec.file, a0, grain_w)
+            key0 = f"{rec.file}|g{grain_w}"
+        a, pad0 = self.thick.apply(key0, a0, thick_k) if thick_k != 1.0 else (a0, 0)
         if not self.res["enabled"]:
             return a, pad0
         t = round(self.filter_strength(rec, s, edge_px), 2)
         if abs(t) < 0.02:
             return a, pad0
-        key = (rec.file, t, pad0, a.shape)
+        key = (key0, t, pad0, a.shape)
         c = self._smooth.get(key)
         if c is None or c[2] is not a:
             pad = pad_for(t, self.res["sharpen_sigma"])
@@ -222,13 +231,16 @@ class GlyphRasterizer:
         return c[0], c[1]
 
     def draw(self, A: np.ndarray, rec: GlyphRec, M: np.ndarray, darkness: float = 1.0, edge_px: float | None = None,
-             thick_k: float = 1.0, weight: np.ndarray | None = None):
+             thick_k: float = 1.0, weight: np.ndarray | None = None, enlarge: float | None = None):
         """Накладає альфу гліфа на шар чорнила A (H×W, 0..1) як «над»: A = 1 − (1−A)(1−a).
         thick_k — масштаб відносно гліфа рядка (для компенсації товщини штриха).
         weight — множник альфи в px гліфа (розмір як у альфи): обрізати частину гліфа й плавно згасити
-        (⑥ шматок лінії даху кореня); форма штриха всередині не змінюється."""
+        (⑥ шматок лінії даху кореня); форма штриха всередині не змінюється.
+        enlarge — збільшення відносно гліфа рядка для дрібного зерна (None — thick_k); розтягнення віртуального
+        гліфа додається само (grain.py)."""
         s = math.sqrt(abs(np.linalg.det(M[:, :2])))     # px сторінки на px скану
-        a, pad = self.source(rec, s, edge_px, thick_k)
+        gw = self.grain.weight((thick_k if enlarge is None else enlarge) * self.grain.stretch_of(rec, self.lib))
+        a, pad = self.source(rec, s, edge_px, thick_k, gw)
         if weight is not None:
             w = cv2.copyMakeBorder(weight.astype(np.float32), pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0.0)
             if w.shape != a.shape:
@@ -250,6 +262,9 @@ class GlyphRasterizer:
         patch = cv2.warpAffine(a, Mr.astype(np.float32), (x1c - x0c, y1c - y0c), flags=self.interp,
                                borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
         g = rec.density_gamma if rec.density_gamma is not None else self.gamma
-        patch = density_curve(np.clip(patch, 0.0, 1.0), g) * darkness
+        patch = np.clip(patch, 0.0, 1.0)
+        if gw > 0:                                        # зерно — після масштабу, дрібне (px сторінки)
+            patch = self.grain.overlay(patch, gw, self.grain.seed(rec.id, M))
+        patch = density_curve(patch, g) * darkness
         roi = A[y0c:y1c, x0c:x1c]
         roi[:] = 1.0 - (1.0 - roi) * (1.0 - patch)
