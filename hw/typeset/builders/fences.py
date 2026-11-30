@@ -1,7 +1,8 @@
 """⑥ Дужки, що ростуть під вміст: \\left( … \\right) і звичайні ( … ) довкола високого вмісту (дріб тощо).
 
 Невисокий вміст — звичайні гліфи рядка. Високий (h + d > tall) — ваші дворядкові гліфи «(@2», «)@2»,
-«[@2», «]@2», «|@2», «{@3», розтягнуті по висоті під вміст ± margin (ширина — як написано, у межах stretch).
+«[@2», «]@2», «|@2», «{@3» під вміст ± margin (ширина — як написано, у межах stretch). stretch_mode zones —
+тягнуться лише прямі ділянки (засічки «[», закруглення «(» — як написані), uniform — рівномірно.
 Немає дворядкового — звичайний гліф, розтягнутий.
 """
 from __future__ import annotations
@@ -59,16 +60,12 @@ class FenceBuilder(Builder):
             rec = ts.pick(ch)
         if rec is None:
             return None
-        a = ts.lib.alpha(rec) > 0.3
-        rows = np.nonzero(a.any(1))[0]
-        st = rec.step_px
-        top, bot = (rec.baseline_px - rows.min()) / st, (rec.baseline_px - rows.max() - 1) / st
-        want_lo, want_hi = lo - c["margin"] * scale, hi + c["margin"] * scale
         if not tall:                                     # звичайна дужка — як у рядку
             return glyph_box(rec, scale, role), 0.0
-        sy = (want_hi - want_lo) / max(top - bot, 1e-3)
+        want_lo, want_hi = lo - c["margin"] * scale, hi + c["margin"] * scale
+        sy = ts.tall.natural_sy(rec, want_lo, want_hi)
         sx = float(np.clip(scale * c["width"], sy * c["stretch"][0], sy * c["stretch"][1]))
-        return glyph_box(rec, sx, role, sy=sy), want_lo - bot * sy
+        return ts.tall.fit(rec, want_lo, want_hi, sx, c["stretch_mode"], role)
 
     def build(self, node, scale, ts):
         c = self.cfg

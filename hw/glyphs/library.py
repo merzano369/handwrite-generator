@@ -22,6 +22,7 @@ from ..core import config as C
 DEFAULTS = {
     "root": "glyphs",
     "source": "scan",                   # scan | photo — з якого набору сирих клітинок
+    "ink_threshold": 0.35,              # з якої альфи піксель — чорнило (авто-верхня межа гліфа)
     "no_repeat": True,                  # не ставити той самий варіант двічі підряд
     "homoglyphs": {                     # якщо гліфа немає — пробуємо замінник
         "e": "е", "o": "о", "j": "і", "w": "ш", "E": "Е", "O": "О", "T": "Т", "H": "Н", "K": "К",
@@ -75,6 +76,9 @@ class GlyphRec:
     join_out: bool = True                # ③ чи можна з'єднувати з наступною
     bearing_l: float = 0.0               # ④ ручна добавка місця зліва від чорнила (кроки; − — тісніше)
     bearing_r: float = 0.0               # ④ ручна добавка місця справа від чорнила
+    origin: str | None = None            # віртуальний гліф (розтягнутий, stretch.py): id гліфа-джерела
+    top: float | None = None             # ⑤ ручна верхня межа: висота над базовою лінією (кроки); None — авто
+                                         #   (верх чорнила, GlyphLibrary.top) — на генерацію поки не впливає
 
 
 class GlyphLibrary:
@@ -90,7 +94,10 @@ class GlyphLibrary:
         self.overrides = overrides or {}
         self.base = base if base is not None else {r.id: r for lst in recs.values() for r in lst}
         self.excluded_file = excluded_file or set()
+        self.ink_threshold = float(DEFAULTS["ink_threshold"])
+        self.anchor_providers: list = []      # ③/⑥ автоматичні точки для гліфів, яких не покриває anchors.json
         self._alpha: dict[str, np.ndarray] = {}
+        self._ink_top: dict[str, float] = {}
 
     @classmethod
     def load(cls, cfg: dict | None = None, config_dir: str | None = None) -> "GlyphLibrary":
@@ -114,6 +121,7 @@ class GlyphLibrary:
                                      baseline_px=m["baseline"], width=m["w"] / st, ascent=m["baseline"] / st,
                                      descent=(m["h"] - m["baseline"]) / st)
         lib = cls({}, cfg["homoglyphs"], ov, base, excl)
+        lib.ink_threshold = float(cfg["ink_threshold"])
         lib.apply(ov)
         return lib
 
@@ -145,7 +153,24 @@ class GlyphLibrary:
             a = g.get(gid, {})
             self.base[gid] = replace(r, entry=Anchor.from_dict(a.get("entry")), exit=Anchor.from_dict(a.get("exit")),
                                      entry_top=Anchor.from_dict(a.get("entry_top")))
+        self._provide_anchors()
         self.apply(self.overrides)
+
+    def add_anchor_provider(self, provider) -> None:
+        """Джерело автоматичних точок для інших гліфів (напр. ⑥ корінь і лінія даху: roof.anchors).
+        provider.anchors(lib, rec) → {"entry"|"exit"|"entry_top": Anchor} або None; заповнює лише точки,
+        яких у base ще немає (anchors.json літер має перевагу), ручні правки overrides.yaml — поверх."""
+        self.anchor_providers.append(provider)
+        self._provide_anchors()
+        self.apply(self.overrides)
+
+    def _provide_anchors(self) -> None:
+        for p in self.anchor_providers:
+            for gid, r in self.base.items():
+                got = p.anchors(self, r) or {}
+                upd = {k: v for k, v in got.items() if v is not None and getattr(r, k) is None}
+                if upd:
+                    self.base[gid] = replace(r, **upd)
 
     # ------------------------------------------------------------------ пошук ----
     def resolve(self, key: str) -> str | None:
@@ -163,12 +188,37 @@ class GlyphLibrary:
     def bank_words(self) -> list[str]:
         return [k[2:] for k in self.recs if k.startswith("w:")]
 
+    def add_virtual(self, rec: GlyphRec, alpha: np.ndarray) -> None:
+        """Віртуальний гліф (не з диска; напр. розтягнутий на прямих ділянках): альфа за ключем rec.file.
+        У base/recs не потрапляє — вибір варіантів і редактор його не бачать."""
+        self._alpha[rec.file] = np.ascontiguousarray(alpha, np.float32)
+
     def alpha(self, rec: GlyphRec) -> np.ndarray:
         a = self._alpha.get(rec.file)
         if a is None:
             a = np.asarray(Image.open(rec.file), np.float32) / 255.0
             self._alpha[rec.file] = a
         return a
+
+    # ------------------------------------------------------ верхня межа ----
+    def ink_top_px(self, rec: GlyphRec) -> float | None:
+        """Верхній рядок чорнила (альфа ≥ ink_threshold), px від верху кропу; None — чорнила немає.
+        Не залежить від правок (baseline/scale змінюють лише одиниці, а не зображення)."""
+        v = self._ink_top.get(rec.file)
+        if v is None:
+            rows = np.flatnonzero((self.alpha(rec) >= self.ink_threshold).any(axis=1))
+            v = float(rows[0]) if rows.size else float("nan")
+            self._ink_top[rec.file] = v
+        return None if np.isnan(v) else v
+
+    def auto_top(self, rec: GlyphRec) -> float | None:
+        """Авто-верхня межа: верх чорнила над базовою лінією гліфа, кроки (з правками baseline/scale в rec)."""
+        y = self.ink_top_px(rec)
+        return None if y is None else (rec.baseline_px - y) / rec.step_px
+
+    def top(self, rec: GlyphRec) -> float | None:
+        """Верхня межа гліфа, кроки над базовою лінією: ручна (overrides.yaml) або авто (верх чорнила)."""
+        return rec.top if rec.top is not None else self.auto_top(rec)
 
 
 class VariantPicker:
@@ -211,7 +261,7 @@ EXIT_BOTTOM_MAX = 0.28        # ручний вихід не вище цього
 
 OVERRIDE_FIELDS = {"baseline", "scale", "density_gamma", "exclude", "note",
                    "entry", "exit", "entry_top", "entry_type", "joinable_in", "joinable_out",
-                   "bearing_l", "bearing_r"}
+                   "bearing_l", "bearing_r", "top"}
 
 
 def load_overrides(path: str) -> dict:
@@ -241,7 +291,7 @@ def apply_overrides(r: GlyphRec, *layers: dict) -> GlyphRec | None:
             if g <= 0:
                 raise C.ConfigError(f"overrides.yaml: {r.id}: density_gamma має бути > 0")
             r = replace(r, density_gamma=g)
-        for f in ("bearing_l", "bearing_r"):
+        for f in ("bearing_l", "bearing_r", "top"):          # варіант перекриває символ
             if f in ov:
                 r = replace(r, **{f: float(ov[f])})
         if "scale" in ov:

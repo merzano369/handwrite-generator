@@ -1,5 +1,6 @@
 // ⑤ Редактор гліфів — спільна частина: список і виділення, чернетка змін, скасування, прев'ю, збереження.
 // Вкладки (metrics.js, points.js) реєструються в Ed.tabs і працюють лише через API нижче.
+// Параметри модулів (params.js; напр. дах кореня) — окрема чернетка Ed.paramDrafts, у прев'ю й збереженні разом.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -10,6 +11,8 @@ const Ed = {
   sel: [], anchor: null, focus: null,          // виділені id; опорний для Shift; гліф у фокусі
   cards: {},                                   // id → картка з сервера (збережений стан)
   drafts: {},                                  // ціль → {поле: значення | null}  (null — прибрати поле)
+  params: [],                                  // групи параметрів модулів з сервера (збережені значення)
+  paramDrafts: {},                             // група → {ключ: число}  (незаписані значення)
   undo: [], redo: [],
   tab: "metrics", scope: "variant",
   tabs: {},
@@ -44,10 +47,26 @@ const Ed = {
     else d[field] = v;
     if (!Object.keys(d).length) delete this.drafts[target];
   },
-  snapshot() { this.undo.push(JSON.stringify(this.drafts)); if (this.undo.length > 300) this.undo.shift(); this.redo = []; },
-  doUndo() { if (!this.undo.length) return; this.redo.push(JSON.stringify(this.drafts)); this.drafts = JSON.parse(this.undo.pop()); this.changed(); },
-  doRedo() { if (!this.redo.length) return; this.undo.push(JSON.stringify(this.drafts)); this.drafts = JSON.parse(this.redo.pop()); this.changed(); },
-  dirtyCount() { return Object.values(this.drafts).reduce((n, d) => n + Object.keys(d).length, 0); },
+  state() { return JSON.stringify({ d: this.drafts, p: this.paramDrafts }); },
+  restore(st) { const o = JSON.parse(st); this.drafts = o.d; this.paramDrafts = o.p; },
+  snapshot() { this.undo.push(this.state()); if (this.undo.length > 300) this.undo.shift(); this.redo = []; },
+  doUndo() { if (!this.undo.length) return; this.redo.push(this.state()); this.restore(this.undo.pop()); this.changed(); },
+  doRedo() { if (!this.redo.length) return; this.undo.push(this.state()); this.restore(this.redo.pop()); this.changed(); },
+  dirtyCount() {
+    const n = (o) => Object.values(o).reduce((k, d) => k + Object.keys(d).length, 0);
+    return n(this.drafts) + n(this.paramDrafts);
+  },
+
+  // ------------------------------------------------ параметри модулів ----
+  group(id) { return this.params.find((g) => g.id === id); },
+  savedParam(id, key) { const g = this.group(id); const p = g && g.params.find((x) => x.key === key); return p ? p.value : undefined; },
+  getParam(id, key) { const d = this.paramDrafts[id]; return d && key in d ? d[key] : this.savedParam(id, key); },
+  setParam(id, key, value) {                 // value undefined — повернути збережене
+    const d = this.paramDrafts[id] || (this.paramDrafts[id] = {});
+    if (value === undefined || value === this.savedParam(id, key)) delete d[key]; else d[key] = value;
+    if (!Object.keys(d).length) delete this.paramDrafts[id];
+  },
+  async loadParams() { this.params = await (await this.api("/api/params")).json(); },
 
   // ефективні значення (як у генераторі: варіант перекриває символ; baseline додається; scale множиться)
   keyOf(gid) { return this.byId[gid].key; },
@@ -109,6 +128,27 @@ const Ed = {
     await this.selectionChanged();
   },
   async setSelection(ids) { this.sel = ids; this.focus = ids[0] || null; this.anchor = ids[0] || null; await this.selectionChanged(); },
+  // Перехід стрілками по видимих гліфах: ←/→ — сусідній, ↑/↓ — рядок сітки вище/нижче.
+  // Shift — розширити виділення від опорного гліфа (як Shift+клік).
+  gridCols() { return getComputedStyle($("grid")).gridTemplateColumns.split(" ").filter(Boolean).length || 1; },
+  async move(delta, extend = false) {
+    const v = this.visible;
+    if (!v.length) return;
+    const cur = v.indexOf(this.focus);
+    const id = v[cur < 0 ? 0 : Math.max(0, Math.min(v.length - 1, cur + delta))];
+    if (id === this.focus && this.sel.length === 1) return;
+    if (extend && this.anchor && v.includes(this.anchor)) {
+      const a = v.indexOf(this.anchor), b = v.indexOf(id);
+      this.sel = v.slice(Math.min(a, b), Math.max(a, b) + 1);
+    } else {
+      this.sel = [id];
+      this.anchor = id;
+    }
+    this.focus = id;
+    await this.selectionChanged();
+    const cell = $("grid").querySelector(".cell.focus");
+    if (cell) cell.scrollIntoView({ block: "nearest" });
+  },
   async ensureCards(ids) {
     const need = ids.filter((g) => !this.cards[g]);
     const got = await Promise.all(need.map((g) => this.api("/api/glyph/" + g).then((r) => r.json())));
@@ -133,11 +173,22 @@ const Ed = {
   async save() {
     if (!this.dirtyCount()) { this.status("немає змін"); return; }
     try {
-      const r = await (await this.api("/api/save", { changes: this.drafts })).json();
-      this.drafts = {}; this.undo = []; this.redo = [];
+      const msg = [];
+      if (Object.keys(this.drafts).length) {
+        const r = await (await this.api("/api/save", { changes: this.drafts })).json();
+        this.drafts = {};
+        msg.push(`${r.saved} цілей у glyphs/overrides.yaml (копія — glyphs/backups/)`);
+      }
+      if (Object.keys(this.paramDrafts).length) {
+        await this.api("/api/params/save", { params: this.paramDrafts });
+        msg.push(`параметри: ${Object.keys(this.paramDrafts).map((id) => this.group(id).file).join(", ")} (копія — config/backups/)`);
+        this.paramDrafts = {};
+        await this.loadParams();
+      }
+      this.undo = []; this.redo = [];
       this.cards = {};
       await this.loadList(); await this.ensureCards(this.sel);
-      this.status(`збережено (${r.saved} цілей) у glyphs/overrides.yaml; резервна копія — glyphs/backups/`, "ok");
+      this.status("збережено: " + msg.join("; "), "ok");
       this.changed();
     } catch (e) { this.status("не збережено: " + e.message, "err"); }
   },
@@ -150,7 +201,7 @@ const Ed = {
     const seq = ++this.previewSeq;
     const gids = this.focus ? [this.focus, ...this.sel.filter((g) => g !== this.focus)] : this.sel;
     try {
-      const r = await this.api("/api/preview", { changes: this.drafts, gids, text: $("ptext").value });
+      const r = await this.api("/api/preview", { changes: this.drafts, gids, text: $("ptext").value, params: this.paramDrafts });
       const url = URL.createObjectURL(await r.blob());
       if (seq === this.previewSeq) { $("preview").src = url; this.status(this.dirtyCount() ? "прев'ю з незбереженими змінами" : "готово"); }
     } catch (e) { if (seq === this.previewSeq) this.status("помилка: " + e.message, "err"); }
@@ -164,7 +215,7 @@ const Ed = {
     $("pointsView").hidden = $("pointsPanel").hidden = t !== "points";
     this.renderTab();
   },
-  renderTab() { const m = this.tabs[this.tab]; if (m) m.render(); },
+  renderTab() { const m = this.tabs[this.tab]; if (m) m.render(); if (this.paramsPanel) this.paramsPanel.render(); },
 };
 
 // ------------------------------------------------------------- події ----
@@ -199,6 +250,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (anyField) return;
   if (ctrl && c === "KeyA") { e.preventDefault(); Ed.setSelection([...Ed.visible]); return; }
+  const arrows = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -Ed.gridCols(), ArrowDown: Ed.gridCols() };
+  if (!ctrl && c in arrows) { e.preventDefault(); Ed.move(arrows[c], e.shiftKey); return; }
   const m = Ed.tabs[Ed.tab];
   if (m && m.onKey) m.onKey(e);
 });
@@ -208,6 +261,7 @@ window.addEventListener("beforeunload", (e) => { if (Ed.dirtyCount()) { e.preven
   try {
     Ed.cfg = await (await Ed.api("/api/config")).json();
     Ed.scope = Ed.cfg.default_scope;
+    await Ed.loadParams();
     document.querySelector(`input[name=scope][value=${Ed.scope}]`).checked = true;
     await Ed.loadList();
     Ed.setTab("metrics");

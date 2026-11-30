@@ -2,7 +2,11 @@
 
 Координати — кроки лінії, x праворуч від лівого краю боксу, y ВГОРУ від базової лінії боксу.
   GlyphItem   гліф: запис, положення його базової лінії, масштаб (sx, sy — для дужок, що ростуть по висоті)
-  StrokeItem  штрих рукою: ламана/крива (риска дробу, дах кореня, лінії таблиці), товщина, щільність
+  StrokeItem  штрих рукою: ламана/крива (риска дробу, лінії таблиці), товщина, щільність
+  SegmentItem шматок вашого гліфа-лінії як є (дах кореня): обрізаний уздовж осі entry→exit, повернутий, з
+              плавними кінцями; без розтягування (масштаб — як у гліфів)
+  JoinItem    стик між шматками: крива з товщиною й щільністю від кінця одного шматка до початку наступного
+              (малюється так само, як лінія з'єднання літер ③)
   Box         w — ширина; h — висота над базовою; d — глибина під базовою; items
 Конструкції (builders/) складають бокси з менших боксів: add(child, dx, dy).
 """
@@ -42,10 +46,59 @@ class StrokeItem:
     pts: tuple                     # ((x, y), …) — кроки, y вгору
     width: float                   # товщина (кроки)
     density: float = 0.9           # щільність чорнила (альфа до кривої щільності)
-    kind: str = "line"             # frac, sqrt, table, box …
+    kind: str = "line"             # frac, table, box, sqrt (дах без ліній у бібліотеці) …
     edge_px: float | None = None
 
     def moved(self, dx: float, dy: float) -> "StrokeItem":
+        return replace(self, pts=tuple((x + dx, y + dy) for x, y in self.pts))
+
+
+@dataclass(frozen=True)
+class SegmentItem:
+    """Шматок гліфа-лінії (px гліфа: entry — початок осі, axis — одиничний напрямок entry→exit, y вниз).
+    Точка entry стоїть у (x, y) боксу, вісь — під кутом angle (рад, y вгору). Видима частина — від u0 до u1
+    px уздовж осі; fade_in/fade_out — довжина плавного згасання на кінцях (px гліфа).
+    pts/width — середня лінія видимої частини (кроки боксу) і товщина: для меж і профілю чорнила."""
+    rec: object
+    entry: tuple
+    axis: tuple
+    x: float
+    y: float
+    angle: float
+    scale: float
+    u0: float
+    u1: float
+    fade_in: float
+    fade_out: float
+    pts: tuple
+    width: float
+    density: float = 1.0
+    edge_px: float | None = None
+    kind: str = "roof"
+
+    def moved(self, dx: float, dy: float) -> "SegmentItem":
+        return replace(self, x=self.x + dx, y=self.y + dy, pts=tuple((x + dx, y + dy) for x, y in self.pts))
+
+
+@dataclass(frozen=True)
+class JoinItem:
+    """Стик: крива pts (кроки, y вгору); товщина w0 → w1 (кроки), щільність d0 → d1 (до кривої щільності).
+    fade0/fade1 — довжина плавного наростання на початку / згасання в кінці (кроки): назустріч згасанню
+    шматків, які стик перекриває."""
+    pts: tuple
+    w0: float
+    w1: float
+    d0: float
+    d1: float
+    fade0: float = 0.0
+    fade1: float = 0.0
+    kind: str = "roof_join"
+
+    @property
+    def width(self) -> float:
+        return max(self.w0, self.w1)
+
+    def moved(self, dx: float, dy: float) -> "JoinItem":
         return replace(self, pts=tuple((x + dx, y + dy) for x, y in self.pts))
 
 
@@ -69,6 +122,12 @@ class Box:
 
     def strokes(self, kind: str | None = None) -> list[StrokeItem]:
         return [i for i in self.items if isinstance(i, StrokeItem) and (kind is None or i.kind == kind)]
+
+    def segments(self) -> list[SegmentItem]:
+        return [i for i in self.items if isinstance(i, SegmentItem)]
+
+    def joins(self) -> list[JoinItem]:
+        return [i for i in self.items if isinstance(i, JoinItem)]
 
     def tag(self, role: str) -> "Box":
         """Позначити всі гліфи роллю (для перевірок: num, den, sup …), якщо ще не позначені."""

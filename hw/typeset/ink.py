@@ -12,9 +12,11 @@ from ..spacing.ink import InkProfile
 from .box import Box, GlyphItem, StrokeItem
 
 
-def _glyph_rows(it: GlyphItem, profiles):
-    """Смуги чорнила гліфа в координатах боксу: [(y_низ, y_верх, x_лівий, x_правий)]."""
-    p = profiles.get(it.rec)
+def _glyph_rows(it: GlyphItem, profiles, bearings: bool = True, fine_bin: float | None = None):
+    """Смуги чорнила гліфа в координатах боксу: [(y_низ, y_верх, x_лівий, x_правий)].
+    bearings=False — справжній край чорнила (без ручних bearing_l/bearing_r гліфа);
+    fine_bin — справжнє чорнило на точній сітці висот (кроки гліфа; ⑥ InkAttacher)."""
+    p = profiles.fine(it.rec, fine_bin) if fine_bin else profiles.get(it.rec, bearings)
     if p is None:
         return []
     out = []
@@ -38,32 +40,34 @@ def _stroke_rows(st: StrokeItem, step: float = 0.02):
     return out
 
 
-def rows(box: Box, profiles, skip_roles: tuple = ()):
+def rows(box: Box, profiles, skip_roles: tuple = (), bearings: bool = True, fine_bin: float | None = None):
     out = []
     for it in box.items:
         if isinstance(it, GlyphItem):
             if it.role not in skip_roles:
-                out += _glyph_rows(it, profiles)
+                out += _glyph_rows(it, profiles, bearings, fine_bin)
         else:
             out += _stroke_rows(it)
     return out
 
 
-def extent(box: Box, profiles, skip_roles: tuple = ()) -> tuple[float, float, float, float]:
+def extent(box: Box, profiles, skip_roles: tuple = (), bearings: bool = True) -> tuple[float, float, float, float]:
     """(x_лівий, x_правий, y_низ, y_верх) чорнила; порожній бокс — його рамка.
-    skip_roles — не враховувати гліфи з цими ролями (напр. степені під дахом кореня)."""
-    r = rows(box, profiles, skip_roles)
+    skip_roles — не враховувати гліфи з цими ролями (напр. степені під дахом кореня).
+    bearings=False — справжнє чорнило (без ручних bearings гліфів)."""
+    r = rows(box, profiles, skip_roles, bearings)
     if not r and skip_roles:
-        r = rows(box, profiles)
+        r = rows(box, profiles, bearings=bearings)
     if not r:
         return 0.0, box.w, -box.d, box.h
     a = np.array(r)
     return float(a[:, 2].min()), float(a[:, 3].max()), float(a[:, 0].min()), float(a[:, 1].max())
 
 
-def profile(box: Box, profiles, row_bin: float = 0.025) -> InkProfile:
-    """Профіль чорнила боксу для ④ Spacer (кроки; x від лівого краю боксу, y над базовою лінією)."""
-    r = rows(box, profiles)
+def profile(box: Box, profiles, row_bin: float = 0.025, bearings: bool = True, fine: bool = False) -> InkProfile:
+    """Профіль чорнила боксу для ④ Spacer (кроки; x від лівого краю боксу, y над базовою лінією).
+    bearings=False — без ручних bearings; fine — справжнє чорнило гліфів на сітці row_bin (⑥ InkAttacher)."""
+    r = rows(box, profiles, bearings=bearings, fine_bin=row_bin if fine else None)
     if not r:
         return InkProfile(0.0, row_bin, np.full(1, np.nan), np.full(1, np.nan), box.w)
     a = np.array(r)

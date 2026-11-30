@@ -56,7 +56,8 @@
       <canvas id="mcv" width="620" height="520"></canvas>
       <div id="tiles"></div>
       <p class="hint">Тягніть <span class="sw bl"></span> ліву / <span class="sw br"></span> праву межу місця
-        (bearing) і <span class="sw base"></span> базову лінію. Помаранчевий контур — край чорнила, від якого
+        (bearing), <span class="sw base"></span> базову лінію і <span class="sw top"></span> верхню межу гліфа
+        (пунктир — авто, верх чорнила; суцільна — задана вручну). Помаранчевий контур — край чорнила, від якого
         рахується відступ.</p>
     </div>
     <div id="pointsView" hidden>
@@ -79,8 +80,8 @@
           <label class="chk"><input type="radio" name="scope" value="variant" checked> цей варіант</label>
           <label class="chk"><input type="radio" name="scope" value="key"> усі варіанти символу</label>
         </div>
-        <p class="hint">Стрілки ←/→ змінюють активне поле для всіх вибраних (Shift — більший крок).
-          Q, W, E, R — вибрати поле.</p>
+        <p class="hint">Стрілки ←/→ — попередній/наступний гліф, ↑/↓ — рядок списку вище/нижче
+          (Shift — розширити виділення). Межі — мишею або числом у полі. Q, W, E, R, T — вибрати поле.</p>
       </div>
       <div id="mfields"></div>
       <div class="box">
@@ -92,6 +93,7 @@
       </div>
     </div>
     <div id="pointsPanel" hidden></div>
+    <div id="paramsPanel"></div>
 
     <div class="ptitle">Прев'ю в тексті <span class="hint">(вибрані гліфи; з'єднання без випадкових відривів)</span></div>
     <img id="preview" alt="">
@@ -101,5 +103,6 @@
 <script src="/app.js"></script>
 <script src="/metrics.js"></script>
 <script src="/points.js"></script>
+<script src="/params.js"></script>
 </body>
 </html>

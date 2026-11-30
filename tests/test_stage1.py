@@ -188,14 +188,40 @@ def _edge_width(A):
 
 
 def test_resolution_equal_for_big_and_small(lib):
-    """З вирівнюванням м'якість краю однакова для тексту (×1,35 від скану) і індексу (×0,88); без нього — різна."""
+    """Повне вирівнювання (згладжування дозволене, blur_max великий): м'якість краю однакова для тексту
+    (×1,35 від скану) і індексу (×0,88); без вирівнювання — різна."""
     rec = lib.variants("8")[0]
     big, small = rec.step_px * 1.35, rec.step_px * 0.88
     off = [_edge_width(_render_one(lib, rec, st, interp="cubic")[0]) for st in (big, small)]
-    on = [_edge_width(_render_one(lib, rec, st, interp="cubic", res={"enabled": True, "edge_px": 3.5})[0])
+    on = [_edge_width(_render_one(lib, rec, st, interp="cubic", res={"enabled": True, "edge_px": 3.5, "blur_max": 3.0})[0])
           for st in (big, small)]
     assert abs(on[0] - on[1]) / on[0] < 0.08, on
     assert abs(off[0] - off[1]) / off[0] > abs(on[0] - on[1]) / on[0], (off, on)
+
+
+def test_resolution_blur_max_default_never_blurs(lib):
+    """За замовчуванням (blur_max = 0) зменшений гліф не розмивається: край як без вирівнювання,
+    а збільшений — і далі підсилюється (край не ширший, ніж без вирівнювання)."""
+    assert RENDER_DEFAULTS["resolution"]["blur_max"] == 0.0
+    rec = lib.variants("8")[0]
+    on = {"enabled": True, "edge_px": 3.5}
+    small = rec.step_px * 0.6
+    e_off = _edge_width(_render_one(lib, rec, small, interp="cubic")[0])
+    e_on = _edge_width(_render_one(lib, rec, small, interp="cubic", res=on)[0])
+    assert abs(e_on - e_off) / e_off < 0.03, (e_off, e_on)
+    big = rec.step_px * 1.7
+    assert _edge_width(_render_one(lib, rec, big, interp="cubic", res=on)[0]) <=         _edge_width(_render_one(lib, rec, big, interp="cubic")[0]) * 1.01
+
+
+@pytest.mark.parametrize("cap", [0.0, 0.3, 1.0])
+def test_resolution_filter_strength_capped(lib, cap):
+    """Сила фільтра ніколи не більша за blur_max — для будь-якого масштабу."""
+    cfg = dict(RENDER_DEFAULTS, resolution=dict(RENDER_DEFAULTS["resolution"], enabled=True, blur_max=cap))
+    R = GlyphRasterizer(lib, cfg)
+    rec = lib.variants("8")[0]
+    ts = [R.filter_strength(rec, s) for s in (0.45, 0.6, 0.8, 1.0, 1.35, 2.0)]
+    assert max(ts) <= cap + 1e-9, ts
+    assert min(ts) < 0                       # великі гліфи — підсилення різкості лишилось
 
 
 def test_resolution_keeps_stroke_outline(lib):

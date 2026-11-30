@@ -58,6 +58,7 @@ class Spacer:
         self.table = GapTable(cfg)
         self.jitter = Jitter(cfg["jitter"], rng or random.Random(0))
         self.geo = InkGeometry(cfg["ink"])
+        self.attach_geo = InkGeometry.for_attach(cfg["ink"])   # ⑥ степінь до основи (Piece.attach)
         if cfg["mode"] != "ink":
             self.profiles = None
         else:
@@ -68,17 +69,22 @@ class Spacer:
         return self.classifier.classify([p.key for p in pieces])
 
     # ------------------------------------------------------------- проміжки ----
-    def _profile(self, piece, rec):
-        """Профіль чорнила атома: гліфа (з бібліотеки) або складеної формули (⑥ Compound.ink_profile)."""
+    def _profile(self, piece, rec, bearings: bool = True):
+        """Профіль чорнила атома: гліфа (з бібліотеки) або складеної формули (⑥ Compound.ink_profile).
+        bearings=False — справжній край чорнила гліфа (без ручних bearings)."""
         p = getattr(piece, "ink_profile", None)
         if p is not None:
             return p
-        return self.profiles.get(rec) if self.profiles is not None else None
+        if self.profiles is None:
+            return None
+        if not bearings:                          # ⑥ приставлення — справжнє чорнило на точній сітці
+            return self.profiles.fine(rec, self.attach_geo.cfg["row_bin"]) if rec is not None else None
+        return self.profiles.get(rec)
 
-    def _to_box(self, ink: float, pp, prec, cp, crec, pc: str = "", cc: str = "") -> float:
+    def _to_box(self, ink: float, pp, prec, cp, crec, pc: str = "", cc: str = "", bearings: bool = True) -> float:
         if self.cfg["mode"] != "ink":
             return ink
-        L, R = self._profile(pp, prec), self._profile(cp, crec)
+        L, R = self._profile(pp, prec, bearings), self._profile(cp, crec, bearings)
         if L is None or R is None:
             return ink
         sL = 1.0 if getattr(pp, "ink_profile", None) is not None else pp.scale
@@ -88,6 +94,8 @@ class Spacer:
         boxed = pc in self.cfg["ink"]["box_classes"] or cc in self.cfg["ink"]["box_classes"]
         # ⑥ складена формула: між рамками її чорнила — інакше сусід «пірнає» між межами інтеграла/підстановки
         boxed = boxed or getattr(pp, "ink_profile", None) is not None or getattr(cp, "ink_profile", None) is not None
+        if not bearings:                          # ⑥ приставлення: справжнє чорнило, за профілем, точна сітка
+            return self.attach_geo.box_gap(ink, L, sL, dL, R, sR, dR, 1.0)
         return self.geo.box_gap(ink, L, sL, dL, R, sR, dR, 0.0 if boxed else None)
 
     def gap_profiles(self, pc: str, cc: str, lkey, rkey, context: str, scale: float, L, R,
@@ -103,6 +111,9 @@ class Spacer:
 
     def gap(self, pp, prec, pc: str, cp, crec, cc: str, cursive: bool = False) -> GapResult:
         """Проміжок перед символом cp (після pp) усередині слова/фрагмента."""
+        attach = getattr(cp, "attach", None)
+        if attach is not None:                  # ⑥ степінь/індекс до основи: задане значення між справжнім чорнилом
+            return GapResult(self._to_box(attach, pp, prec, cp, crec, bearings=False), attach, "attach", pc, cc)
         if cursive:
             ink = max(0.0, self.jitter.cursive(self.cfg["cursive_gap"]))
             src = "cursive"

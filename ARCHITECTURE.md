@@ -370,6 +370,7 @@ u0430_v2:                     # конкретний варіант
   exit:  [0.41, 0.20]
   bearing_l: 0.01
   bearing_r: -0.01
+  top: 0.45                   # верхня межа: висота над базовою лінією (кроки); без поля — авто (верх чорнила)
   scale: 0.97
   joinable_out: false
   tags: [+tall]
@@ -410,7 +411,9 @@ hw glyph sheet                         # контактний аркуш з по
 Локальний веб-редактор (`hw glyph edit` запускає `http://localhost:8765`, файл `hw/glyph_edit/web/`):
 
 * сітка гліфів із фільтром за ключем і класом; червоним позначено карантин і exclude;
-* картка гліфа: перетягнути базову лінію, entry, exit, bearings; повзунок scale;
+* картка гліфа: перетягнути базову лінію, верхню межу (`top`), entry, exit, bearings; повзунок scale;
+  кожне поле вкладки метрик — описувач у `web/metrics.js` (межі, ефективне значення, лінія, рух миші), на
+  боці Python — група полів у `fields/` (`TopFields` — верхня межа); нове поле не зачіпає інших;
 * панель «контекст»: вибраний гліф у живих словах (`ає`, `на`, `ма`…) через справжні `joins` і `spacing`, тож видно, як правка впливає на з'єднання й відступи;
 * кнопка «Зберегти» робить `GlyphEditor.set(...)` і пише в `overrides.yaml`.
 
@@ -431,6 +434,18 @@ hw glyph sheet                         # контактний аркуш з по
 
 Пишемо з нуля: `glyphs`, `glyph_render`, `glyph_repair`, `joins`, `spacing`, `glyph_edit`, `typeset`, `layout`, `render`, `qa`.
 Пакет `hwgen/` видаляємо, коли перевірені частини переїдуть у `hw/`.
+
+### Приставлення за справжнім чорнилом і розтягування високих гліфів
+
+* `typeset/attach.py` — `InkAttacher`: межі ∫/∑/підстановки, складні степені й індекси ставляться так, щоб між
+  **справжнім** чорнилом (профілі без ручних bearings, `GlyphInkProfiles.fine`) був заданий проміжок
+  (`sup_clear`/`sub_clear`, `scripts.gap`). Міра — ④ `InkGeometry` (`for_attach`: сітка `spacing.ink.attach_row_bin`,
+  допуск по висоті з одного боку). Прості степені в рядку — те саме через `Piece.attach` у `Spacer.gap`.
+  Відступи між звичайними символами (з bearings) не змінюються.
+* `glyphs/stretch.py` — `StretchZoneFinder` (прямі ділянки штриха), `VerticalStretcher` (рядки поза ділянками 1:1,
+  ділянки розтягуються лише по y), `StretchedGlyphs` (віртуальний `GlyphRec` з `origin`, альфа через
+  `GlyphLibrary.add_virtual`). `typeset/tall.py` — `TallGlyphFitter`: гліф заданої висоти для дужок, ∫, риски
+  підстановки; `stretch_mode: zones | uniform` у кожному розділі. Аркуш: `python -m hw typeset stretch`.
 
 ### Контракт між typeset і render
 

@@ -140,12 +140,20 @@ def join_curve(M_out: np.ndarray, ex: Anchor, M_in: np.ndarray, en: Anchor, cfg:
                line_angle: float = 0.0, n: int | None = None) -> np.ndarray:
     """Кубічна крива Безьє вихід → вхід (px сторінки), N×2. Кінці точно в точках гліфів."""
     p0, p3 = map_point(M_out, ex), map_point(M_in, en)
-    d = float(np.linalg.norm(p3 - p0))
     t0, t1 = tangents(M_out, ex, M_in, en, cfg, line_angle)
+    return bezier(p0, t0, p3, t1, cfg["tension"], n)
+
+
+def bezier(p0, t0, p3, t1, tension: float, n: int | None = None, per_unit: float = 1.5) -> np.ndarray:
+    """Кубічна крива Безьє p0 → p3 з дотичними t0 (вихід) і t1 (вхід); довжина дотичних — tension × відстань.
+    n — кількість точок (типово per_unit на одиницю відстані, не менше 8). Спільна для ③ з'єднань літер і
+    ⑥ стиків шматків даху кореня."""
+    p0, p3 = np.asarray(p0, float), np.asarray(p3, float)
+    d = float(np.linalg.norm(p3 - p0))
     if d < 1e-6:
         return np.array([p0, p3])
-    k = cfg["tension"] * d
-    p1, p2 = p0 + t0 * k, p3 - t1 * k
-    n = n or max(8, int(d * 1.5))
+    k = tension * d
+    p1, p2 = p0 + np.asarray(t0, float) * k, p3 - np.asarray(t1, float) * k
+    n = n or max(8, int(d * per_unit))
     t = np.linspace(0.0, 1.0, n)[:, None]
     return ((1 - t) ** 3) * p0 + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * (t ** 2) * p2 + (t ** 3) * p3

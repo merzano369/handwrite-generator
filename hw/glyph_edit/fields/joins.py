@@ -62,4 +62,5 @@ class JoinFields(FieldGroup):
             "effective": {k: anchor_json(getattr(eff, k)) if eff else None for k in POINTS},
             "join_in": eff.join_in if eff else True, "join_out": eff.join_out if eff else True,
             "rule": editor.letters.get(b.key, {}),
+            "roles": editor.point_roles(b.key),        # ⑥ підписи точок (корінь, лінія даху) або None
         }

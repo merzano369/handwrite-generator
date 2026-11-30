@@ -16,6 +16,9 @@
 t < 0 — підсилення різкості (unsharp, кількість −t). Ширина краю на сторінці ≈ s · E(t), де E(t) —
 таблиця, один раз виміряна на гліфах набору (calibrate). Для кожного гліфа t підбирається з таблиці.
 Межа штриха (ізолінія 0,5) практично не зсувається.
+Згладжування (t > 0) обмежене resolution.blur_max (за замовчуванням 0): тонкий штрих зменшеного гліфа
+(межі ∫, індекси, ∫, риска підстановки) від гауса блідне всередині й виглядає розмитим, «акварельним» —
+тому зменшені гліфи лишаються зі своїм (різкішим) краєм, а різкість лише підсилюється у збільшених.
 """
 from __future__ import annotations
 
@@ -36,6 +39,7 @@ DEFAULTS = {
         "edge_px": 3.5,         # однакова ширина краю штриха, px сторінки (менше — різкіше, більше — м'якше)
         "sharpen_sigma": 1.2,   # радіус підсилення різкості, px скану
         "sharpen_max": 1.5,     # найбільша сила підсилення різкості (більше — помітніше зерно скану)
+        "blur_max": 0.0,        # найбільше згладжування (σ, px скану) зменшених гліфів; 0 — не розмивати ніколи
     },
     "thickness": THICKNESS_DEFAULTS,   # компенсація товщини штриха зменшених/збільшених гліфів (thickness.py)
 }
@@ -174,12 +178,13 @@ class GlyphRasterizer:
         if self._calib is None:
             self._load_calib()
         c = self._calib
-        if rec.id not in c["glyphs"]:
-            a = self.lib.alpha(rec)
-            c["glyphs"][rec.id] = (edge_table([a], c["ts"], c["scales"], self.res["sharpen_sigma"], self.interp)
-                                   if measurable(a) else None)
+        gid = rec.origin or rec.id                       # віртуальний (розтягнутий) гліф — край як у джерела
+        if gid not in c["glyphs"]:
+            a = self.lib.alpha(self.lib.base[gid]) if gid in self.lib.base else self.lib.alpha(rec)
+            c["glyphs"][gid] = (edge_table([a], c["ts"], c["scales"], self.res["sharpen_sigma"], self.interp)
+                                if measurable(a) else None)
             self._dirty = True
-        E = c["glyphs"][rec.id]
+        E = c["glyphs"][gid]
         return c["global"] if E is None else E
 
     def filter_strength(self, rec: GlyphRec, s: float, edge_px: float | None = None) -> float:
@@ -191,7 +196,8 @@ class GlyphRasterizer:
         i = int(np.clip(np.searchsorted(scales, s) - 1, 0, len(scales) - 2))
         w = (s - scales[i]) / (scales[i + 1] - scales[i])
         row = (1 - w) * E[i] + w * E[i + 1]                    # E(t) для цього масштабу
-        return float(np.interp(self.res["edge_px"] if edge_px is None else edge_px, row, ts))
+        t = float(np.interp(self.res["edge_px"] if edge_px is None else edge_px, row, ts))
+        return min(t, float(self.res["blur_max"]))            # зменшені гліфи не розмиваються понад blur_max
 
     def source(self, rec: GlyphRec, s: float, edge_px: float | None = None, thick_k: float = 1.0):
         """Альфа гліфа для масштабу s (+ відступ pad px з кожного боку під згладжування).
@@ -216,11 +222,18 @@ class GlyphRasterizer:
         return c[0], c[1]
 
     def draw(self, A: np.ndarray, rec: GlyphRec, M: np.ndarray, darkness: float = 1.0, edge_px: float | None = None,
-             thick_k: float = 1.0):
+             thick_k: float = 1.0, weight: np.ndarray | None = None):
         """Накладає альфу гліфа на шар чорнила A (H×W, 0..1) як «над»: A = 1 − (1−A)(1−a).
-        thick_k — масштаб відносно гліфа рядка (для компенсації товщини штриха)."""
+        thick_k — масштаб відносно гліфа рядка (для компенсації товщини штриха).
+        weight — множник альфи в px гліфа (розмір як у альфи): обрізати частину гліфа й плавно згасити
+        (⑥ шматок лінії даху кореня); форма штриха всередині не змінюється."""
         s = math.sqrt(abs(np.linalg.det(M[:, :2])))     # px сторінки на px скану
         a, pad = self.source(rec, s, edge_px, thick_k)
+        if weight is not None:
+            w = cv2.copyMakeBorder(weight.astype(np.float32), pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0.0)
+            if w.shape != a.shape:
+                raise ValueError(f"weight {weight.shape} не відповідає гліфу {rec.id} {self.lib.alpha(rec).shape}")
+            a = a * w
         if pad:                                           # відступ під згладжування: зсув початку координат
             M = M.copy()
             M[:, 2] -= M[:, :2] @ np.array([pad, pad], float)

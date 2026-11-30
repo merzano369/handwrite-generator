@@ -74,6 +74,9 @@ class Setup:
         apply_sets(self.cfg, sets)
         self.rng = Rng(seed)
         self.lib = GL.GlyphLibrary.load(self.cfg["glyphs"])
+        if self.cfg["typeset"]["enabled"]:               # ⑥ авто-точки даху кореня («√» і лінії «|@2»)
+            from .typeset.roof import RoofAnchors
+            self.lib.add_anchor_provider(RoofAnchors.from_cfg(self.cfg["typeset"]))
         self.picker = GL.VariantPicker(self.lib, self.rng.stream("variants"), self.cfg["glyphs"]["no_repeat"])
         self.spacer = SP.Spacer(self.cfg["spacing"], self.rng.stream("spacing"), self.lib)
         self.raster = GR.GlyphRasterizer(self.lib, self.cfg["glyph_render"])

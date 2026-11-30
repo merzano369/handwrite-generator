@@ -218,3 +218,95 @@ def test_server_api(ed):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# ------------------------------------------------------------- верхня межа ----
+
+def _median_auto_top(ed, keys):
+    vals = [ed.lib.auto_top(ed.lib.base[g]) for k in keys for g in ed.keys.get(k, [])]
+    vals = [v for v in vals if v is not None]
+    assert vals, keys
+    return float(np.median(vals))
+
+
+def test_top_auto_follows_ink(ed):
+    """Авто-верхня межа — верх чорнила: малі без виносних нижчі за літери з виносними й великі; у межах кроку."""
+    low = _median_auto_top(ed, "аеиномпс")
+    asc = _median_auto_top(ed, "бвй")
+    caps = _median_auto_top(ed, "АВЕКМНОПРСТ")
+    assert 0.3 < low < 0.6                                   # STYLE.md: x-висота ≈ 0,45 кроку
+    assert asc > low + 0.15 and caps > low + 0.2
+    for g in ed.keys["о"]:                                   # верх чорнила — справді верхній рядок з чорнилом
+        r = ed.lib.base[g]
+        a = ed.lib.alpha(r)
+        y = ed.lib.ink_top_px(r)
+        assert (a[int(y)] >= ed.lib.ink_threshold).any() and not (a[: int(y)] >= ed.lib.ink_threshold).any()
+
+
+def test_top_auto_moves_with_baseline_and_scale_manual_does_not(ed):
+    g = one(ed, "н")
+    t0 = ed.lib.auto_top(ed.lib.base[g])
+    ed.save({g: {"baseline": 0.05}})
+    assert ed.lib.top(ed.lib.effective(g)) == pytest.approx(t0 + 0.05, abs=1e-6)
+    ed.save({g: {"baseline": None, "scale": 1.2}})
+    assert ed.lib.top(ed.lib.effective(g)) == pytest.approx(t0 * 1.2, abs=1e-6)
+    ed.save({g: {"top": 0.5}})
+    for change in ({"scale": None}, {"baseline": -0.04}):
+        ed.save({g: change})
+        r = ed.lib.effective(g)
+        assert r.top == 0.5 and ed.lib.top(r) == 0.5          # ручне значення — у кроках над базовою лінією
+    c = ed.card(g)["top"]
+    assert c["manual"] == 0.5 and c["value"] == 0.5 and c["auto"] == pytest.approx(t0 - 0.04, abs=1e-4)
+
+
+def test_top_layers_reset_and_limits(ed):
+    g1, g2 = one(ed, "а", 0), one(ed, "а", 1)
+    before = open(ed.store.path, encoding="utf-8").read()
+    for bad in ({g1: {"top": 9}}, {g1: {"top": 0}}, {"а": {"top": "x"}}, {g1: {"top": 0.5}, g2: {"top": -1}}):
+        with pytest.raises(ConfigError):
+            ed.save(bad)
+    assert open(ed.store.path, encoding="utf-8").read() == before
+    ed.save({"а": {"top": 0.46}, g2: {"top": 0.5}})
+    assert ed.lib.effective(g1).top == 0.46                 # символ — для всіх варіантів
+    assert ed.lib.effective(g2).top == 0.5                  # варіант перекриває символ
+    assert load_overrides(ed.store.path)["а"] == {"top": 0.46}
+    assert "top" in [x for x in ed.list() if x["id"] == g1][0]["manual_key"]
+    ed.reset([g2], ["top"])
+    assert ed.lib.effective(g2).top == 0.46
+    ed.reset(["а"], ["top"])
+    r = ed.lib.effective(g1)
+    assert r.top is None and ed.lib.top(r) == pytest.approx(ed.lib.auto_top(r))   # знову авто
+
+
+def test_top_does_not_change_generation(ed, setup):
+    """Верхня межа поки лише зберігається: прев'ю (справжні модулі розстановки) не змінюється."""
+    gids = [one(ed, "н"), one(ed, "1")]
+    a = ed.preview({}, gids, "ніхто $x=1$")
+    b = ed.preview({one(ed, "н"): {"top": 0.9}, "1": {"top": 0.2}}, gids, "ніхто $x=1$")
+    assert np.array_equal(a, b)
+
+
+def test_server_top(ed):
+    from hw.glyph_edit.server import make_server
+    srv = make_server(ed, 0)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def post(p, body):
+        return urllib.request.urlopen(urllib.request.Request(base + p, json.dumps(body).encode(), {"Content-Type": "application/json"}))
+    try:
+        cfg = json.load(urllib.request.urlopen(base + "/api/config"))
+        assert cfg["top_range"] == load_cfg()["top_range"] and cfg["steps"]["top"][0] > 0
+        g = one(ed, "Т")
+        c = json.load(urllib.request.urlopen(f"{base}/api/glyph/{g}"))["top"]
+        assert c["manual"] is None and c["value"] == c["auto"] and c["ink_top_px"] is not None
+        assert json.load(post("/api/save", {"changes": {g: {"top": 0.95}}}))["saved"] == 1
+        assert load_overrides(ed.store.path)[g] == {"top": 0.95}
+        c = json.load(urllib.request.urlopen(f"{base}/api/glyph/{g}"))["top"]
+        assert c["manual"] == 0.95 and c["value"] == 0.95
+        with pytest.raises(urllib.error.HTTPError) as e:
+            post("/api/save", {"changes": {g: {"top": 7}}})
+        assert e.value.code == 400
+    finally:
+        srv.shutdown()
+        srv.server_close()

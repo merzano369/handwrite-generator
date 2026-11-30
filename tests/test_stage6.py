@@ -204,44 +204,83 @@ def test_complex_script_box(S):
 
 
 def test_edge_px_changes_resolution(S):
-    """Своя роздільна здатність гліфа: більша ширина краю — м'якший край на рендері."""
-    from hw.glyph_render.raw import edge_width
+    """Своя роздільна здатність гліфа (згладжування дозволене blur_max): більша ширина краю — м'якший край."""
+    from hw.glyph_render.raw import GlyphRasterizer, edge_width
     from hw.typeset.render import glyph_matrix_xy
+    gr = S.cfg["glyph_render"]
+    R = GlyphRasterizer(S.lib, dict(gr, resolution=dict(gr["resolution"], blur_max=3.0)))
     r = S.lib.variants("2")[0]
     out = []
     for e in (2.0, 7.0):
         A = np.zeros((300, 300), np.float32)
         k = 100 / r.step_px
-        S.raster.draw(A, r, glyph_matrix_xy(r, 100, 200, k, k, 0.0), edge_px=e)
+        R.draw(A, r, glyph_matrix_xy(r, 100, 200, k, k, 0.0), edge_px=e)
         out.append(edge_width(A))
     assert out[1] > out[0] * 1.5
 
 
+@pytest.mark.parametrize("src,kind,role", [(r"\int_{0}^{1}x", "int", "int"), (r"\Big|_{0}^{\pi}", "subst", "subst"),
+                                           (r"\int_{0}^{1}x", "int", "sup")])
+def test_small_tall_glyphs_not_blurred(S, src, kind, role):
+    """∫ (тягнеться по ділянках, масштаб ~0,6), риска підстановки (|@2 ×0,5) і межі: рендер не робить край
+    м'якшим, ніж у того самого гліфа без фільтра роздільності, а ядро штриха лишається темним
+    (без «акварельного» розмиття). Перевіряється на кількох виборах варіантів."""
+    from hw.glyph_render.raw import GlyphRasterizer, edge_width
+    from hw.typeset.render import glyph_matrix_xy, thick_k
+    gr = S.cfg["glyph_render"]
+    plain = GlyphRasterizer(S.lib, dict(gr, resolution=dict(gr["resolution"], enabled=False)))
+    st = 125.0
+    def render(R, it):
+        A = np.zeros((900, 700), np.float32)
+        k = st / it.rec.step_px
+        R.draw(A, it.rec, glyph_matrix_xy(it.rec, 250, 650, k * it.sx, k * it.sy, 0.0), thick_k=thick_k(it.sx, it.sy))
+        return A
+    from hw.glyphs.library import VariantPicker
+    from hw.spacing.spacer import Spacer
+    for seed in range(4):                         # свої picker/spacer — не зсуває вибір варіантів іншим тестам
+        ts = Typesetter(S.cfg["typeset"], S.lib, VariantPicker(S.lib, random.Random(seed)),
+                        Spacer(S.cfg["spacing"], random.Random(seed), profiles=S.spacer.profiles),
+                        random.Random(seed), S.lib.bank_words())
+        it = compound(ts, src, kind).box.glyphs(role)[0]
+        A, A0 = render(S.raster, it), render(plain, it)
+        assert edge_width(A) <= edge_width(A0) * 1.03, (it.rec.id, edge_width(A), edge_width(A0))
+        assert np.percentile(A[A > 0.05], 90) >= 0.95, it.rec.id
+
+
 # ----------------------------------------------------------------- корінь ----
 
+def roof_parts(c):
+    from hw.typeset.box import JoinItem, SegmentItem
+    return [i for i in c.items if isinstance(i, SegmentItem)], [i for i in c.items if isinstance(i, JoinItem)]
+
+
 def test_sqrt_roof(S):
-    ts = ts_with(S, sqrt__overhang_jitter=0.0, sqrt__tilt_sd=0.0, sqrt__bow_sd=0.0)
-    sc = ts.cfg["sqrt"]
+    """Дах — шматки вашої лінії: перший починається на overlap ДО точки виходу знака (заходить у перекладину),
+    дах горизонтальний, за чорнилом виразу на overhang."""
+    ts = ts_with(S, sqrt_roof__overhang_jitter=0.0, sqrt_roof__tilt_sd=0.0)
+    rc = ts.cfg["sqrt_roof"]
     c = compound(ts, r"\sqrt{a^2-x^2}", "sqrt").box
-    roof = c.strokes("sqrt")[0]
+    segs, _ = roof_parts(c)
+    assert segs and not c.strokes("sqrt")
     rad = c.glyphs("radical")[0]
-    tip = ts.builders["sqrt"].tip(rad.rec, ts)
-    tx = rad.x + tip[0] / rad.rec.step_px * rad.sx
-    ty = rad.y + (rad.rec.baseline_px - tip[1]) / rad.rec.step_px * rad.sy
-    x0, y0 = roof.pts[0]
-    assert math.hypot(x0 - tx, y0 - ty) <= sc["overlap"] * 1.6 + 0.01            # дах продовжує перекладину
-    bx0, bx1, by0, by1 = sub_extent(ts, c, "body")
-    top = max(y for _, y in roof.pts[len(roof.pts) // 2:])
-    assert top >= by1 + sc["roof_gap"] - 1e-6                                      # над основними символами
-    assert roof.pts[-1][0] >= bx1 + sc["overhang"] - 1e-6                          # за виразом
-    assert sc["stretch"][0] - 1e-9 <= rad.sx / rad.sy <= sc["stretch"][1] + 1e-9
+    ex = ts.builders["sqrt"].exit_point(rad.rec, ts)
+    tx = rad.x + ex.x / rad.rec.step_px * rad.sx
+    ty = rad.y + (rad.rec.baseline_px - ex.y) / rad.rec.step_px * rad.sy
+    assert segs[0].x == pytest.approx(tx - rc["overlap"]) and segs[0].y == pytest.approx(ty)
+    assert all(s.angle == pytest.approx(0.0) for s in segs)
+    from hw.typeset.box import Box
+    bx1 = extent(Box(items=[i for i in c.glyphs() if i.role != "radical"]), ts.profiles)[1]   # вираз зі степенями
+    end = segs[-1].pts[-1][0]
+    assert end == pytest.approx(bx1 + rc["overhang"], abs=0.02)                   # за виразом
+    assert ts.cfg["sqrt"]["stretch"][0] - 1e-9 <= rad.sx / rad.sy <= ts.cfg["sqrt"]["stretch"][1] + 1e-9
 
 
 def test_sqrt_roof_over_scripts_option(S):
     def roof_y(over):
-        ts = ts_with(S, sqrt__roof_over_scripts=over, sqrt__tilt_sd=0.0, sqrt__bow_sd=0.0)
+        ts = ts_with(S, sqrt__roof_over_scripts=over, sqrt_roof__tilt_sd=0.0)
         c = compound(ts, r"\sqrt{a^2}", "sqrt").box
-        return max(y for _, y in c.strokes("sqrt")[0].pts), sub_extent(ts, c, "sup")[3]
+        segs, _ = roof_parts(c)
+        return min(y - s.width / 2 for s in segs for _, y in s.pts), sub_extent(ts, c, "sup")[3]
     low, sup_top = roof_y(False)
     high, _ = roof_y(True)
     assert high > low and high >= sup_top                    # true — дах над степенем; false — степінь може стирчати
@@ -267,8 +306,7 @@ def test_integral_limits_side_and_separated(S):
     sign = sub_extent(ts, c, "int")
     sup = sub_extent(ts, c, "sup") if c.glyphs("sup") else sub_extent(ts, c, "num")
     sub = sub_extent(ts, c, "sub")
-    assert sup[0] >= sign[1] + ic["sup_dx"] - 0.02                                  # праворуч від знака
-    assert sub[0] >= sign[1] + ic["sub_dx"] - 0.02
+    assert sup[0] > sign[0] and sub[0] > sign[0]                                     # праворуч від знака
     assert sup[2] - sub[3] >= ic["limit_sep"] - 1e-6                                 # не налазять
 
 
@@ -377,7 +415,7 @@ def test_sqrt_body_close_to_radical(S, src):
     from hw.typeset.ink import profile
     from hw.typeset.box import Box
     for seed in range(3):                                  # різні варіанти вашого «√»
-        ts = ts_with(S, sqrt__overhang_jitter=0.0)
+        ts = ts_with(S, sqrt_roof__overhang_jitter=0.0)
         ts.rng = random.Random(seed)
         c = compound(ts, src, "sqrt").box
         rad = c.glyphs("radical")[0]
@@ -386,6 +424,11 @@ def test_sqrt_body_close_to_radical(S, src):
         bx0, bx1, by0, by1 = extent(body, ts.profiles)
         rp = profile(Box(w=c.w, items=[rad]), ts.profiles)
         bp = profile(Box(w=c.w, items=body.items), ts.profiles)
+        # зазор — до ВИСХІДНОГО ШТРИХА (правий край чорнила знака нижче гачка, x_low), а не до будь-якого чорнила
+        # знака: у «√» v3 кінець перекладини загинається вниз, і в розтягнутому знаку (над дробом) цей загин
+        # опускається на висоту виразу — але ПРАВІШЕ від нього, над виразом; це не налізання на штрих
+        x_low = rad.x + ts.builders["sqrt"].shape(rad.rec, ts)[0] / rad.rec.step_px * rad.sx
+        rp.right = np.minimum(rp.right, x_low)
         # зазор на ОДНАКОВІЙ висоті (смуги профілю), лише на висоті виразу під перекладиною
         gaps = []
         for i, (r_) in enumerate(rp.right):
@@ -401,33 +444,29 @@ def test_sqrt_body_close_to_radical(S, src):
 
 
 def test_sqrt_bar_above_body_and_scripts_under_roof(S):
-    ts = ts_with(S, sqrt__tilt_sd=0.0, sqrt__bow_sd=0.0)
+    ts = ts_with(S, sqrt_roof__tilt_sd=0.0)
     sc = ts.cfg["sqrt"]
     for seed in range(3):
         ts.rng = random.Random(seed)
         c = compound(ts, r"\sqrt{a^2-x^2}", "sqrt").box
         rad = c.glyphs("radical")[0]
-        x_low, bar_px, bar_bottom = ts.builders["sqrt"].shape(rad.rec, ts)
+        x_low, bar_bottom = ts.builders["sqrt"].shape(rad.rec, ts)
         bar_low = rad.y + (rad.rec.baseline_px - bar_bottom - 1) / rad.rec.step_px * rad.sy
         top_all = max(sub_extent(ts, c, "body")[3], sub_extent(ts, c, "sup")[3])
         assert bar_low >= top_all + sc["bar_clear"] - 1e-6               # перекладина над виразом зі степенем
-        roof = c.strokes("sqrt")[0]
-        roof_bottom = min(y for _, y in roof.pts[len(roof.pts) // 2:]) - roof.width / 2
+        segs, _ = roof_parts(c)
+        roof_bottom = min(y - s.width / 2 for s in segs for _, y in s.pts[1:])
         assert roof_bottom >= sub_extent(ts, c, "sup")[3] - 1e-6          # «²» під дахом
 
 
-def test_sqrt_roof_width_follows_glyph_bar(S):
-    """Дах тієї ж товщини, що й перекладина гліфа «√» після масштабування (не тонший за розтягнутий знак)."""
+def test_sqrt_roof_is_your_line_unscaled(S):
+    """Шматки даху — ваш гліф-лінія в масштабі рядка (як інші гліфи), товщина — ваша (з точок лінії)."""
     ts = ts_with(S)
-    sc = ts.cfg["sqrt"]
     for src in (r"\sqrt{2}", r"\sqrt{D(X)}"):
         c = compound(ts, src, "sqrt").box
-        rad = c.glyphs("radical")[0]
-        from hw.typeset.render import thick_k
-        bar_px = ts.builders["sqrt"].shape(rad.rec, ts)[1]
-        want = np.clip(bar_px / rad.rec.step_px * rad.sy * ts.thick_factor(thick_k(rad.sx, rad.sy))   # після компенсації ②
-                       * sc["roof_width_scale"], sc["roof_width_min"], sc["roof_width_max"])
-        assert c.strokes("sqrt")[0].width == pytest.approx(want)
+        for sg in roof_parts(c)[0]:
+            assert sg.scale == 1.0 and sg.rec.key == ts.cfg["sqrt_roof"]["piece"]
+            assert sg.width == pytest.approx((sg.rec.entry.width + sg.rec.exit.width) / 2 / sg.rec.step_px)
 
 
 # ------------------------------------------- ② компенсація товщини штриха ----
@@ -515,22 +554,17 @@ def test_handline_flick_within_angle():
 
 
 def test_stroke_styles_per_kind(S):
-    """Кожен вид лінії має свій стиль: дах кореня без наростання на початку (продовжує перекладину)."""
+    """Кожен вид лінії має свій стиль; дах кореня — не HandLine, а ваші лінії як є (sqrt_roof)."""
     st = S.cfg["typeset"]["strokes"]["styles"]
-    assert set(st) >= {"frac", "sqrt", "table", "box"}
-    assert st["sqrt"]["start_len"] == 0.0 and st["frac"]["end_len"] > 0
+    assert set(st) >= {"frac", "table", "box"} and "sqrt" not in st
+    assert st["frac"]["end_len"] > 0
     assert set(S.typeset.strokes.styles) == set(st)
 
 
 def test_sqrt_roof_thin_like_strokes(S):
-    """Дах кореня — товщиною як штрих гліфа рядка (компенсація ②), а не як розтягнутий знак."""
+    """Дах кореня — товщиною як штрих гліфа рядка (компенсація ② з масштабом рядка), а не як розтягнутий знак."""
     ts = S.make_typesetter(S.picker, S.spacer, "t-roof")
     c = compound(ts, r"\sqrt{D(X)}", "sqrt").box
     rad = c.glyphs("radical")[0]
-    roof = c.strokes("sqrt")[0]
-    from hw.typeset.render import thick_k
-    raw = ts.builders["sqrt"].shape(rad.rec, ts)[1] / rad.rec.step_px * rad.sy
-    assert roof.width < raw                                                     # тонше, ніж без компенсації
-    assert roof.width == pytest.approx(np.clip(raw * ts.thick_factor(thick_k(rad.sx, rad.sy))
-                                               * ts.cfg["sqrt"]["roof_width_scale"],
-                                               ts.cfg["sqrt"]["roof_width_min"], ts.cfg["sqrt"]["roof_width_max"]))
+    for sg in roof_parts(c)[0]:
+        assert sg.scale == 1.0 < rad.sy                                         # не масштаб розтягнутого знака

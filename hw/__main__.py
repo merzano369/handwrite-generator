@@ -10,6 +10,7 @@
   spacing preview                  ④ підписані проміжки + порівняння з фото → out/stage4/spacing_preview.png
   typeset measure                  ⑥ геометрія дробів з фото → out/stage6/measure/
   typeset preview                  ⑥ формули + порівняння з фото → out/stage6/typeset_preview.png
+  typeset stretch                  ⑥ прямі ділянки дужок/інтеграла й розтягування → out/stage6/stretch_sheet.png
   joins                            аркуш пар літер із з'єднаннями → out/stage3/joins_pairs.png
   anchors                          точки входу/виходу малих літер → glyphs/derived/<source>/anchors.json
                                    + контрольний аркуш out/anchors_sheet.png
@@ -46,7 +47,7 @@ def main(argv=None) -> int:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--set", action="append", default=[], metavar="розділ.ключ=значення")
     p = sub.add_parser("typeset")
-    p.add_argument("action", choices=["measure", "preview"])
+    p.add_argument("action", choices=["measure", "preview", "stretch"])
     p.add_argument("--samples", default=os.path.join(ROOT, "inputs", "samples"))
     p.add_argument("--out", default=None)
     p.add_argument("--seed", type=int, default=42)
@@ -129,6 +130,11 @@ def main(argv=None) -> int:
             res = fit(pth, os.path.join(a.samples, "fraction_labels.yaml"))
             print(write_fit(res, os.path.join(d, "fractions_fit.yaml")))
             print(f"  перевірених дробів: {res['n']}; риска над базовою: {res.get('bar_h', {}).get('median')}")
+        elif a.action == "stretch":
+            from .glyphs.stretch import stretch_sheet
+            from .pipeline import Setup
+            S = Setup(a.seed, sets=a.set)
+            print(stretch_sheet(S.lib, a.out or os.path.join(st6, "stretch_sheet.png"), S.cfg["typeset"]["stretch"]))
         else:
             from .pipeline import Setup
             from .typeset.preview import typeset_preview

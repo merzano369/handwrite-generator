@@ -37,7 +37,8 @@ canvas { border: 1px solid #dde1e8; background: #fff; display: block; }
 #tiles canvas { width: 100%; cursor: pointer; }
 #tiles .t { font-size: 11px; color: #444; text-align: center; }
 .sw { display: inline-block; width: 14px; height: 3px; vertical-align: middle; }
-.sw.bl { background: #1a9a3a; } .sw.br { background: #d32f2f; } .sw.base { background: #3b6fd8; }
+.sw.bl { background: #1a9a3a; } .sw.br { background: #d32f2f; } .sw.base { background: #3b6fd8; } .sw.top { background: #8e44ad; }
+.field .name .sw { margin-right: 5px; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; }
 .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 .dot.entry { background: #1a9a3a; } .dot.exit { background: #d32f2f; } .dot.entry_top { background: #0aa3c2; }
@@ -62,3 +63,8 @@ canvas { border: 1px solid #dde1e8; background: #fff; display: block; }
 #preview { max-width: 100%; border: 1px solid #dde1e8; margin-top: 4px; background: #fff; display: block; }
 #ptext { width: 100%; margin-top: 6px; font-size: 13px; padding: 5px; border: 1px solid #c5cad3; border-radius: 6px; }
 .rule { color: #555; font-size: 12.5px; margin-top: 6px; }
+/* параметри модулів (params.js) */
+.params .prow { display: grid; grid-template-columns: 11em 1fr 5.5em 2em; gap: 6px; align-items: center; margin: 3px 0; }
+.params .prow label { font-size: 12px; }
+.params .prow.changed label { color: #b35c00; font-weight: 600; }
+.params .prow input[type=number] { width: 5em; }

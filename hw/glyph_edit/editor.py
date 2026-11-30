@@ -6,6 +6,8 @@
   JoinFields     точки з'єднань              (③)
   BearingFields  місце біля чорнила          (④)
   MetricFields   базова лінія, масштаб, exclude, примітка (①)
+  TopFields      верхня межа гліфа (пара до базової лінії)
+Параметри модулів з config/*.yaml (напр. дах кореня) — params.py: прев'ю з незаписаними значеннями, запис.
 Пакет змін {ціль: {поле: значення | None}} перевіряється повністю (тими самими функціями, що й генератор)
 і записується атомарно, з резервною копією (store.py). None — прибрати поле (повернути авто/успадковане).
 """
@@ -13,6 +15,7 @@ from __future__ import annotations
 
 import os
 import random
+from contextlib import ExitStack
 
 from ..core import config as C
 from ..glyphs.library import VariantPicker
@@ -21,7 +24,12 @@ from ..spacing.classes import Classifier
 from .fields.bearings import BearingFields
 from .fields.joins import JoinFields
 from .fields.metrics import MetricFields
+from .fields.top import TopFields
+from .params import ConfigParams
 from .store import OverridesStore
+
+ROOF_PREVIEW = [r"$\sqrt{2}$ $\sqrt{D(X)}$ $\sqrt{a^2-x^2}$ $\sqrt{0,0384}$",
+                r"$\sqrt{\frac{c^2}{2}}$ $\sqrt{(x_1-x_2)^2+(y_1-y_2)^2}$"]
 
 DEFAULTS = {
     "port": 8765,
@@ -29,10 +37,12 @@ DEFAULTS = {
     "bearing_limit": 0.3,             # |bearing| не більше (кроки)
     "baseline_limit": 0.3,            # |baseline| не більше (кроки)
     "scale_range": [0.6, 1.6],
-    "steps": {                        # крок зміни стрілками: [звичайний, з Shift]
+    "top_range": [0.05, 3.0],         # межі верхньої межі гліфа (кроки над базовою лінією)
+    "steps": {                        # крок поля: [звичайний, ++]
         "bearing": [0.005, 0.02],
         "baseline": [0.005, 0.02],
         "scale": [0.01, 0.05],
+        "top": [0.005, 0.02],
     },
     "default_scope": "variant",       # variant — правка одного варіанта; key — усіх варіантів символу
     "preview": {
@@ -50,7 +60,28 @@ DEFAULTS = {
             "default": ["$0{g}0$ $x{g}x$ $({g})$"],
             "WORD": ["{g} {g}"],
         },
+        "keys": {                     # рядки прев'ю для окремих символів (перед класом): корінь і лінія даху
+            "√": ROOF_PREVIEW,
+            "|@2": ROOF_PREVIEW,
+        },
     },
+    "params": [                       # параметри модулів (config/<config>.yaml → section): повзунки з прев'ю
+        {"id": "sqrt_roof", "title": "Дах кореня", "config": "typeset", "section": "sqrt_roof",
+         "glyphs": ["√", "|@2"],
+         "keys": {
+             "overlap": {"label": "заходить у перекладину", "min": 0.0, "max": 0.3, "step": 0.005},
+             "start_fade": {"label": "наростання на початку", "min": 0.0, "max": 0.3, "step": 0.005},
+             "end_fade": {"label": "згасання в кінці", "min": 0.0, "max": 0.5, "step": 0.005},
+             "overhang": {"label": "дах за виразом", "min": -0.1, "max": 0.5, "step": 0.005},
+             "overhang_jitter": {"label": "+ випадково", "min": 0.0, "max": 0.3, "step": 0.005},
+             "join_gap": {"label": "проміжок між шматками", "min": 0.0, "max": 0.3, "step": 0.005},
+             "join_fade": {"label": "плавність стику", "min": 0.0, "max": 0.2, "step": 0.005},
+             "min_piece": {"label": "останній шматок не коротший", "min": 0.05, "max": 1.5, "step": 0.01},
+             "tilt": {"label": "нахил", "min": -0.1, "max": 0.1, "step": 0.002},
+             "tilt_sd": {"label": "випадковий нахил", "min": 0.0, "max": 0.05, "step": 0.001},
+             "density": {"label": "чорнило", "min": 0.3, "max": 1.5, "step": 0.01},
+         }},
+    ],
 }
 
 
@@ -77,8 +108,10 @@ class ForcedPicker(VariantPicker):
 
 
 class GlyphEditor:
-    def __init__(self, setup, cfg: dict | None = None, store: OverridesStore | None = None):
-        """setup — pipeline.Setup (бібліотека з авто-точками, профілі, растеризатор, конфіги)."""
+    def __init__(self, setup, cfg: dict | None = None, store: OverridesStore | None = None,
+                 config_dir: str | None = None):
+        """setup — pipeline.Setup (бібліотека з авто-точками, профілі, растеризатор, конфіги);
+        config_dir — куди записувати параметри модулів (типово config/)."""
         self.S = setup
         self.lib = setup.lib
         self.cfg = cfg or load_cfg()
@@ -90,8 +123,10 @@ class GlyphEditor:
             self.lib.attach_anchors(JA.ensure(self.lib, self.letters))
         self.profiles = setup.spacer.profiles
         self.classifier = Classifier(setup.cfg["spacing"]["classes"])
-        self.groups = [JoinFields(self.cfg), BearingFields(self.cfg), MetricFields(self.cfg)]
+        self.groups = [JoinFields(self.cfg), BearingFields(self.cfg), MetricFields(self.cfg), TopFields(self.cfg)]
         self.field_group = {f: g for g in self.groups for f in g.fields}
+        self.params = {p["id"]: ConfigParams(p, setup.cfg, config_dir) for p in self.cfg["params"]
+                       if p["config"] in setup.cfg and p["section"] in setup.cfg[p["config"]]}
         self.keys = {}
         for gid, b in self.lib.base.items():
             self.keys.setdefault(b.key, []).append(gid)
@@ -127,7 +162,16 @@ class GlyphEditor:
                 "siblings": self.keys[b.key]}
         for g in self.groups:
             card[g.name] = g.describe(self, gid, eff)
+        card["params"] = [pid for pid, p in self.params.items() if p.applies_to(b.key)]
         return card
+
+    def point_roles(self, key: str) -> dict | None:
+        """Підписи точок для гліфа від провайдерів авто-точок (⑥ корінь: «вихід даху» тощо); None — звичайні."""
+        for p in self.lib.anchor_providers:
+            roles = p.roles(self.lib, key) if hasattr(p, "roles") else None
+            if roles:
+                return roles
+        return None
 
     # --------------------------------------------------------------- зміни ----
     def _target_recs(self, target: str):
@@ -176,25 +220,48 @@ class GlyphEditor:
 
     # ------------------------------------------------------------- прев'ю ----
     def preview_lines(self, gids: list[str]) -> list[str]:
-        ctx = self.cfg["preview"]["contexts"]
+        ctx, by_key = self.cfg["preview"]["contexts"], self.cfg["preview"]["keys"]
         lines, seen = [], set()
         for gid in gids[: self.cfg["preview"]["max_glyphs"]]:
             key = self.lib.base[gid].key
-            if key in seen or "@" in key:
+            if key in seen or ("@" in key and key not in by_key):
                 continue
             seen.add(key)
-            for t in ctx.get(self._cls(key), ctx["default"]):
-                g = key[2:] if key.startswith("w:") else key
-                lines.append(t.replace("{g}", g))
+            g = key[2:] if key.startswith("w:") else key
+            for t in by_key.get(key) or ctx.get(self._cls(key), ctx["default"]):
+                ln = t.replace("{g}", g)
+                if ln not in lines:
+                    lines.append(ln)
         return lines
 
-    def preview(self, changes: dict | None, gids: list[str], text: str | None = None):
+    def clean_params(self, params: dict | None) -> dict:
+        out = {}
+        for pid, vals in (params or {}).items():
+            if pid not in self.params:
+                raise C.ConfigError(f"невідома група параметрів «{pid}» (є: {', '.join(self.params)})")
+            out[pid] = self.params[pid].clean(vals)
+        return out
+
+    def save_params(self, params: dict | None) -> dict:
+        """Записати параметри модулів у config/*.yaml (усі групи перевіряються до запису)."""
+        clean = self.clean_params(params)
+        return {pid: self.params[pid].save(vals) for pid, vals in clean.items() if vals}
+
+    def preview(self, changes: dict | None, gids: list[str], text: str | None = None, params: dict | None = None):
         """Прев'ю з НЕзаписаними змінами: вибрані гліфи в рядках-контекстах і у вашому тексті (з'єднання,
-        відступи — справжніми модулями). Файл не змінюється; бібліотека повертається до збереженого стану."""
+        відступи, формули — справжніми модулями); params — незаписані параметри модулів {група: {ключ: число}}.
+        Файли не змінюються; бібліотека й конфіги повертаються до збереженого стану."""
+        clean = self.clean(changes or {})
+        cparams = self.clean_params(params)
+        temp = self.store.merged(self.store.load(), clean)
+        with ExitStack() as stack:
+            for pid, vals in cparams.items():
+                stack.enter_context(self.params[pid].temporarily(vals))
+            return self._preview(temp, gids, text)
+
+    def _preview(self, temp: dict, gids: list[str], text: str | None):
         from ..joins.joiner import Joiner
         from ..pipeline import lines_image
-        clean = self.clean(changes or {})
-        temp = self.store.merged(self.store.load(), clean)
         try:
             self.lib.apply(temp)
             forced = {}

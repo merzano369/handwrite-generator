@@ -1,5 +1,7 @@
 // ⑤ Вкладка «Точки з'єднань» (③): вхід, вихід, вхід після верхнього виходу — для гліфа у фокусі.
 // Точки задаються лише для варіанта (координати свої в кожного); тип входу й прапорці — за областю правки.
+// Для гліфів з ролями точок (⑥ корінь «√» — вихід даху; лінія «|@2» — початок і кінець шматка даху) показуються
+// лише ці точки з підписами з сервера (card.joins.roles); літерні налаштування (тип входу, прапорці) — ні.
 "use strict";
 
 (() => {
@@ -13,6 +15,9 @@
   let active = "exit", drag = null, scale = 1, ox = 0, oy = 0;
 
   const card = () => (Ed.focus ? Ed.cards[Ed.focus] : null);
+  const roles = () => { const c = card(); return c && c.joins.roles ? c.joins.roles : null; };
+  const points = () => { const r = roles(); return r ? POINTS.filter((Pt) => Pt.f in r) : POINTS; };
+  const label = (Pt) => { const r = roles(); return r ? r[Pt.f].split(":")[0].split("(")[0].trim() : Pt.name; };
   function img(gid) {
     if (!imgs[gid]) { imgs[gid] = new Image(); imgs[gid].onload = () => P.render(); imgs[gid].src = `/api/img/${gid}.png`; }
     return imgs[gid];
@@ -42,7 +47,7 @@
     ox = (cv.width - c.w * scale) / 2; oy = (cv.height - c.h * scale) / 2;
     const im = img(c.id);
     if (im.complete && im.naturalWidth) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, ox, oy, c.w * scale, c.h * scale); }
-    for (const Pt of POINTS) {
+    for (const Pt of points()) {
       const p = point(Pt.f), a = c.joins.auto[Pt.f];
       if (a && (!p || p.src === "manual")) {
         const [ax, ay] = toC(a.x, a.y);
@@ -74,18 +79,28 @@
     const c = card();
     if (!c) { box.textContent = "Виберіть гліф."; return; }
     if (Ed.sel.length > 1) box.insertAdjacentHTML("beforeend", `<p class="hint">Вибрано кілька гліфів: точки редагуються для гліфа у фокусі (${c.id}).</p>`);
-    if (!c.joins.auto.entry && !c.joins.auto.exit && !Ed.get(c.id, "entry") && !Ed.get(c.id, "exit"))
+    const R = roles();
+    if (R) {
+      if (!(active in R)) active = Object.keys(R)[0];
+      box.insertAdjacentHTML("beforeend", `<p class="hint">${Object.values(R).map((t) => "• " + t).join("<br>")}<br>
+        Прев'ю праворуч — корені з цим гліфом; параметри даху — нижче (повзунки, теж з прев'ю).</p>`);
+    } else if (!c.joins.auto.entry && !c.joins.auto.exit && !Ed.get(c.id, "entry") && !Ed.get(c.id, "exit"))
       box.insertAdjacentHTML("beforeend", `<p class="hint">Точки з'єднань рахуються лише для малих українських літер.</p>`);
-    for (const Pt of POINTS) {
+    for (const Pt of points()) {
       const d = document.createElement("div");
       d.className = "pt" + (Pt.f === active ? " active" : "");
-      d.innerHTML = `<div class="row"><span class="name" style="color:${Pt.color}">${Pt.name}</span>
+      d.innerHTML = `<div class="row"><span class="name" style="color:${Pt.color}">${label(Pt)}</span>
         <span class="val">${fmt(Ed.get(c.id, Pt.f), c.joins.auto[Pt.f])}</span></div>
         <div class="row"><button data-a="act">Активна</button><button data-a="auto">Авто</button>
         <button data-a="none">Немає</button><button data-a="dir">Напрямок: типовий</button>
         <button data-a="setdir">Додати стрілку</button></div>`;
       d.querySelectorAll("button").forEach((b) => b.onclick = () => action(Pt.f, b.dataset.a));
       box.appendChild(d);
+    }
+    if (R) {
+      box.insertAdjacentHTML("beforeend", `<div class="buttons"><button id="pointsReset">Точки цього варіанта — авто</button></div>`);
+      $("pointsReset").onclick = () => { Ed.snapshot(); for (const Pt of POINTS) Ed.set(c.id, Pt.f, undefined); Ed.changed(); };
+      return;
     }
     const t = Ed.target(c.id);
     const et = Ed.get(t, "entry_type") || "", ji = Ed.get(t, "joinable_in"), jo = Ed.get(t, "joinable_out");
@@ -116,8 +131,8 @@
   }
 
   function hit(cx, cy) {
-    for (const Pt of POINTS) { const p = point(Pt.f); if (p && p.dir) { const [tx, ty] = tip(p); if (Math.abs(cx - tx) < 8 && Math.abs(cy - ty) < 8) return { f: Pt.f, part: "dir" }; } }
-    for (const Pt of POINTS) { const p = point(Pt.f); if (!p) continue; const [x, y] = toC(p.x, p.y); if (Math.hypot(cx - x, cy - y) < 12) return { f: Pt.f, part: "pt" }; }
+    for (const Pt of points()) { const p = point(Pt.f); if (p && p.dir) { const [tx, ty] = tip(p); if (Math.abs(cx - tx) < 8 && Math.abs(cy - ty) < 8) return { f: Pt.f, part: "dir" }; } }
+    for (const Pt of points()) { const p = point(Pt.f); if (!p) continue; const [x, y] = toC(p.x, p.y); if (Math.hypot(cx - x, cy - y) < 12) return { f: Pt.f, part: "pt" }; }
     return null;
   }
   function pos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }

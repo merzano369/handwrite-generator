@@ -5,10 +5,12 @@
 API (зміни — пакет {ціль: {поле: значення | null}}, ціль — id варіанта або символ):
   GET  /api/config                     кроки, межі, типова область правки
   GET  /api/glyphs                     усі гліфи (клас, позначки правок/виключення)
-  GET  /api/glyph/<id>                 картка: шари правок, точки, контур чорнила, метрики
+  GET  /api/glyph/<id>                 картка: шари правок, точки, контур чорнила, метрики, верхня межа
   GET  /api/img/<id>.png[?axis=0]      гліф (сірим), вісь штриха, базова лінія
-  POST /api/preview  {changes, gids, text}   прев'ю з НЕзаписаними змінами → PNG
+  GET  /api/params                     групи параметрів модулів (напр. дах кореня): межі, поточні значення
+  POST /api/preview  {changes, gids, text, params}   прев'ю з НЕзаписаними змінами (і параметрами) → PNG
   POST /api/save     {changes}               записати (атомарно, з резервною копією)
+  POST /api/params/save {params}             записати параметри модулів у config/*.yaml (коментарі зберігаються)
   POST /api/reset    {targets, fields}       повернути автоматичні/успадковані значення
 """
 from __future__ import annotations
@@ -29,7 +31,7 @@ from .editor import GlyphEditor, png_bytes
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
-STATIC = ("index.html", "app.js", "style.css", "points.js", "metrics.js")
+STATIC = ("index.html", "app.js", "style.css", "points.js", "metrics.js", "params.js")
 
 
 def glyph_image(editor: GlyphEditor, gid: str, with_axis: bool = True) -> np.ndarray:
@@ -81,9 +83,11 @@ def make_handler(editor: GlyphEditor):
                         if path == "/api/config":
                             c = editor.cfg
                             return self._json({k: c[k] for k in ("steps", "bearing_limit", "baseline_limit",
-                                                                  "scale_range", "default_scope")})
+                                                                  "scale_range", "top_range", "default_scope")})
                         if path == "/api/glyphs":
                             return self._json(editor.list())
+                        if path == "/api/params":
+                            return self._json([p.describe() for p in editor.params.values()])
                         if path.startswith("/api/glyph/"):
                             return self._json(editor.card(path.split("/api/glyph/", 1)[1]))
                         if path.startswith("/api/img/"):
@@ -95,10 +99,13 @@ def make_handler(editor: GlyphEditor):
                     if method == "POST":
                         b = self._body()
                         if path == "/api/preview":
-                            img = editor.preview(b.get("changes") or {}, b.get("gids") or [], b.get("text"))
+                            img = editor.preview(b.get("changes") or {}, b.get("gids") or [], b.get("text"),
+                                                 b.get("params") or {})
                             return self._send(200, png_bytes(img), "image/png")
                         if path == "/api/save":
                             return self._json(editor.save(b.get("changes") or {}))
+                        if path == "/api/params/save":
+                            return self._json({"saved": editor.save_params(b.get("params") or {})})
                         if path == "/api/reset":
                             return self._json(editor.reset(b.get("targets") or [], b.get("fields")))
                 return self._json({"error": f"немає {method} {path}"}, 404)

@@ -24,6 +24,7 @@ DEFAULTS = {
     "profile_weight": 1.0,      # 1 — за профілем (оптично), 0 — між рамками чорнила
     "min_pixels": 2,            # менше пікселів у смузі — смуга порожня (шум)
     "box_classes": ["DECIMAL", "PUNCT"],   # для цих класів — між рамками чорнила (кома з хвостиком не підлазить під цифру)
+    "attach_row_bin": 0.01,     # ⑥ приставлення (межі інтеграла, степені): точніша сітка висот, ніж для відступів
 }
 
 
@@ -107,8 +108,11 @@ def _spread(a: np.ndarray, k: int, side: str) -> np.ndarray:
 class InkGeometry:
     """Скільки треба відступити рамкою, щоб між ЧОРНИЛОМ вийшло задане значення."""
 
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, sides: int = 2):
+        """sides — до скількох профілів застосовувати допуск по висоті: 2 (④ відступи, як міряні фото —
+        сусіди «бачать» один одного на 2 × tolerance), 1 (⑥ приставлення — рівно на tolerance)."""
         self.cfg = cfg
+        self.sides = sides
 
     def touch(self, L: InkProfile | None, sL: float, dyL: float, R: InkProfile | None, sR: float, dyR: float,
               weight: float | None = None) -> float:
@@ -125,13 +129,19 @@ class InkGeometry:
         hi = max(dyL + (L.y0 + len(L.left) * L.bin) * sL, dyR + (R.y0 + len(R.left) * R.bin) * sR)
         n = max(1, int(np.ceil((hi - lo) / gbin)) + 1)
         k = int(round(self.cfg["tolerance"] / gbin))
-        lr = _spread(_world(L, sL, dyL, lo, gbin, n, "right"), k, "right")
+        lr = _spread(_world(L, sL, dyL, lo, gbin, n, "right"), k if self.sides == 2 else 0, "right")
         rl = _spread(_world(R, sR, dyR, lo, gbin, n, "left"), k, "left")
         both = np.isfinite(lr) & np.isfinite(rl)
         if not both.any():
             return box
         prof = float(np.min(rl[both] + (L.width * sL - lr[both])))
         return w * prof + (1 - w) * box
+
+    @classmethod
+    def for_attach(cls, cfg: dict) -> "InkGeometry":
+        """Та сама міра для ⑥ приставлення меж/степенів: точніша сітка висот (attach_row_bin) і допуск по висоті
+        лише з одного боку (рядки чорнила сусідів — не далі за tolerance один від одного)."""
+        return cls(dict(cfg, row_bin=cfg["attach_row_bin"]), sides=1)
 
     def box_gap(self, ink_gap: float, L, sL, dyL, R, sR, dyR, weight: float | None = None) -> float:
         """Рамковий проміжок (те, що ставить верстка), за якого між чорнилом буде ink_gap."""
@@ -185,17 +195,30 @@ class GlyphInkProfiles:
         d = self._raw.get(gid)
         return InkProfile.from_json(d) if d else self._compute(self.lib.base[gid])
 
-    def get(self, rec) -> InkProfile | None:
+    def fine(self, rec, row_bin: float) -> InkProfile:
+        """Профіль справжнього чорнила (без bearings) на іншій сітці висот — прямо з альфи гліфа з правками
+        baseline/scale (⑥ приставлення: точніше, ніж кешовані смуги row_bin). Кеш у пам'яті."""
+        key = ("fine", rec.file, round(rec.baseline_px, 4), round(rec.step_px, 4), row_bin)
+        p = self._p.get(key)
+        if p is None:
+            p = profile_from_mask(self.lib.alpha(rec) > self.cfg["threshold"], rec.baseline_px, rec.step_px, row_bin,
+                                  self.cfg["min_pixels"])
+            self._p[key] = p
+        return p
+
+    def get(self, rec, bearings: bool = True) -> InkProfile | None:
+        """Профіль гліфа з правками. bearings=False — справжній край чорнила, без ручних bearing_l/bearing_r
+        (⑥ приставлення меж інтеграла, степенів: там важить чорнило, а не місце біля символу в тексті)."""
         if rec is None:
             return None
-        key = (rec.id, round(rec.baseline_px, 4), round(rec.step_px, 4), rec.bearing_l, rec.bearing_r)
+        bl, br = (rec.bearing_l, rec.bearing_r) if bearings else (0.0, 0.0)
+        key = (rec.id, round(rec.baseline_px, 4), round(rec.step_px, 4), bl, br)
         p = self._p.get(key)
         if p is None:
             b = self.lib.base.get(rec.id)
             p = self.raw(rec.id) if b is not None else self._compute(rec)
             if b is not None and (abs(b.baseline_px - rec.baseline_px) > 1e-6 or abs(b.step_px - rec.step_px) > 1e-6):
                 p = rescale(p, b.baseline_px, b.step_px, rec.baseline_px, rec.step_px)
-            bl, br = rec.bearing_l, rec.bearing_r
             if bl or br:                                   # ручні поля: + — більше місця з цього боку
                 p = InkProfile(p.y0, p.bin, p.left - bl, p.right + br, p.width)   # уявне чорнило ширше → більше місця
             if len(self._p) > 5000:

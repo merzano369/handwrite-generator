@@ -10,13 +10,17 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 import numpy as np
 
 from ..markup.inline import Gap, Piece, _match_math_words, text_items
 from ..markup.mathtree import Node, parse_math, protect_text
+from ..glyphs.stretch import DEFAULTS as STRETCH_DEFAULTS, StretchedGlyphs
 from ..spacing.ink import GlyphInkProfiles
+from .attach import InkAttacher
 from .box import Box
+from .tall import TallGlyphFitter
 from .builders.base import empty_box, glyph_box
 from .handline import STYLE_DEFAULTS
 from .builders.bigop import IntBuilder, SubstBuilder, SumBuilder
@@ -24,6 +28,7 @@ from .builders.fences import FenceBuilder, autosize
 from .builders.frac import FracBuilder
 from .builders.scripts import ScriptBuilder
 from .builders.sqrt import SqrtBuilder
+from .roof import ROOF_DEFAULTS, RoofAnchors, RoofBuilder
 from .builders.tables import BoxedBuilder, CasesBuilder, TableBuilder
 from .ink import extent, profile
 
@@ -60,30 +65,21 @@ DEFAULTS = {
         "edge_px": None,             # роздільна здатність дрібних гліфів (ширина краю, px сторінки): більше — м'якше
     },
     "sqrt": {
-        "roof_gap": 0.07,            # дах над чорнилом виразу (кроки)
+        "glyph": "√",                # ваш гліф знака кореня
         "bar_clear": 0.03,           # найнижча точка перекладини знака — над чорнилом виразу на стільки
         "roof_over_scripts": True,   # True — дах над усім виразом, разом зі степенями; False — над основними символами
         "script_lift": 0.75,         # степені під коренем нижче (× sup_dy), щоб «²» вмістився без надто високого знака
-        "body_anchor": "stroke",     # stroke — вираз впритул до висхідного штриха знака; tip — після кінця перекладини
+        "body_anchor": "stroke",     # stroke — вираз впритул до висхідного штриха знака; tip — після точки виходу
         "hook_zone": 0.25,           # верхня частина знака (частка висоти під перекладиною) — гачок, не штрих
         "below": 0.06,               # низ знака під нижнім краєм виразу
         "width": 0.85,               # ширина знака відносно рядка
         "stretch": [0.75, 1.15],     # межі sx/sy знака (зберігати пропорцію вашого «√»)
         "gap": 0.03,                 # знак → вираз
-        "overlap": 0.05,             # дах починається всередині кінця перекладини (без стику)
-        "turn": 0.22,                # довжина плавного виходу на горизонталь
-        "overhang": 0.07,            # дах за виразом
-        "overhang_jitter": 0.05,
-        "roof_width": "auto",        # auto — як товщина перекладини вашого «√» після масштабування; або число (кроки)
-        "roof_width_scale": 0.85,
-        "roof_width_min": 0.025,
-        "roof_width_max": 0.09,
-        "tilt_sd": 0.015,
-        "bow_sd": 0.004,
-        "density": 0.75,
         "pad": 0.03,
         "classes": ["SYMBOL", "SYMBOL"],
     },
+    "stretch": dict(STRETCH_DEFAULTS),  # розтягування дужок/∫ лише на прямих ділянках (glyphs/stretch.py)
+    "sqrt_roof": dict(ROOF_DEFAULTS),   # дах кореня — окремий елемент (roof/builder.py)
     "int": {
         "glyphs": ["∫", "∫@2"],      # який гліф брати (перший наявний)
         "height": 1.05,              # висота знака (кроки) — фото: ~ рядок
@@ -91,23 +87,25 @@ DEFAULTS = {
         "width": 0.55,               # ширина відносно висоти
         "limits": "side",            # side — межі праворуч (ваш почерк); over — над/під знаком
         "limit_scale": 0.6,
-        "sup_dx": -0.04, "sup_dy": 0.02,   # верхня межа: від правого краю й верху знака
-        "sub_dx": -0.10, "sub_dy": -0.02,  # нижня межа: від правого краю й низу знака
+        "sup_clear": 0.05, "sup_dy": 0.02,   # верхня межа: між чорнилом знака й межі; верх — від верху знака
+        "sub_clear": 0.05, "sub_dy": -0.02,  # нижня межа: між чорнилом; низ — від низу знака
         "limit_gap": 0.05,
         "limit_sep": 0.06,           # верхня й нижня межі не ближче (кроки) — розсуваються
         "gap": 0.04,
         "edge_px": None,
         "classes": ["SYMBOL", "SYMBOL"],
+        "stretch_mode": "zones",     # zones — тягнути лише прямі ділянки знака; uniform — рівномірно
     },
     "sum": {
         "glyphs": ["∑"], "height": 0.75, "bottom": -0.05, "width": 0.9, "limits": "over", "limit_scale": 0.6,
-        "sup_dx": 0.0, "sup_dy": 0.0, "sub_dx": 0.0, "sub_dy": 0.0, "limit_gap": 0.05, "limit_sep": 0.06, "gap": 0.04,
-        "edge_px": None, "classes": ["SYMBOL", "SYMBOL"],
+        "sup_clear": 0.05, "sup_dy": 0.0, "sub_clear": 0.05, "sub_dy": 0.0, "limit_gap": 0.05, "limit_sep": 0.06, "gap": 0.04,
+        "edge_px": None, "classes": ["SYMBOL", "SYMBOL"], "stretch_mode": "uniform",
     },
     "subst": {
         "glyphs": ["|@2", "|"], "height": 1.0, "bottom": -0.25, "width": 0.25, "limits": "side",
-        "limit_scale": 0.6, "sup_dx": 0.03, "sup_dy": 0.0, "sub_dx": 0.03, "sub_dy": 0.0, "limit_gap": 0.05, "limit_sep": 0.06,
+        "limit_scale": 0.6, "sup_clear": 0.05, "sup_dy": 0.0, "sub_clear": 0.05, "sub_dy": 0.0, "limit_gap": 0.05, "limit_sep": 0.06,
         "gap": 0.05, "edge_px": None, "classes": ["CLOSE", "SYMBOL"],
+        "stretch_mode": "uniform",   # пряма риска — рівномірно, по всій довжині
     },
     "fences": {
         "tall": 0.95,                # вміст вищий (h + d, кроки) — дужка росте (дворядковий гліф)
@@ -115,6 +113,7 @@ DEFAULTS = {
         "width": 0.8,
         "stretch": [0.35, 1.0],
         "gap": 0.03,
+        "stretch_mode": "zones",     # zones — тягнути лише прямі ділянки дужки; uniform — рівномірно
     },
     "cases": {
         "scale": 1.0, "row_step": 0.62, "row_gap": 0.07, "axis": 0.3, "row_center": 0.22, "col_gap": 0.35, "gap": 0.05,
@@ -126,14 +125,13 @@ DEFAULTS = {
         "tilt_sd": 0.01, "bow_sd": 0.003,
     },
     "boxed": {"pad": 0.08, "line_width": 0.035, "density": 0.75},
-    "strokes": {                     # штрихи рукою (риска дробу, дах кореня, лінії таблиць)
-        "sources": [{"key": "|@2", "rotate": 90}, {"key": "–", "rotate": 0}],   # з яких гліфів брати лінію
+    "strokes": {                     # штрихи рукою (риска дробу, лінії таблиць, стики даху кореня)
+        "sources": [{"key": "|@2", "rotate": 90}],   # з яких гліфів брати лінію: лише ваші дворядкові «|»
         "trim": 0.08,
         "blur": 0.3,
         "end_blend": 0.003,          # мінімальне (закінчення робить стиль: end_len/end_width/end_density)
         "styles": {                  # форма лінії за видом (handline.py)
             "frac": dict(STYLE_DEFAULTS),
-            "sqrt": dict(STYLE_DEFAULTS, start_len=0.0, end_len=0.12, flick_deg=[0.0, 12.0]),
             "table": dict(STYLE_DEFAULTS, wave_amp=0.005, end_len=0.06, flick_len=0.0),
             "box": dict(STYLE_DEFAULTS, wave_amp=0.005, start_len=0.0, end_len=0.0, flick_len=0.0),
         },
@@ -164,9 +162,12 @@ class Typesetter:
         self.rng = rng or random.Random(0)
         self.bank = bank or []
         self.profiles = spacer.profiles or GlyphInkProfiles(lib, spacer.cfg["ink"])
+        self.attacher = InkAttacher(spacer.attach_geo, self.profiles)    # межі, степені — за справжнім чорнилом
+        self.tall = TallGlyphFitter(lib, StretchedGlyphs(lib, cfg["stretch"]))   # дужки, ∫, | заданої висоти
         self.classifier = spacer.classifier
         self.missing: set[str] = set()
-        bs = [FracBuilder(cfg["frac"]), ScriptBuilder(cfg["scripts"]), SqrtBuilder(cfg["sqrt"]),
+        roof = RoofBuilder(cfg["sqrt_roof"], RoofAnchors.from_cfg(cfg))
+        bs = [FracBuilder(cfg["frac"]), ScriptBuilder(cfg["scripts"]), SqrtBuilder(cfg["sqrt"], roof),
               IntBuilder(cfg["int"]), SumBuilder(cfg["sum"]), SubstBuilder(cfg["subst"]),
               FenceBuilder(cfg["fences"]), CasesBuilder(cfg["cases"], cfg["fences"]),
               TableBuilder(cfg["table"]), BoxedBuilder(cfg["boxed"])]
@@ -342,6 +343,8 @@ class Typesetter:
         """Простий індекс/степінь → список Piece (як у рядку), або None, якщо не простий."""
         c = self.cfg["scripts"]
         base = nd.children[0]
+        if nd.extra.get("sup") is not None and nd.extra.get("sub") is not None:
+            return None                     # степінь і індекс разом — один над одним (ScriptBuilder), а не підряд
         if base.kind == "char":
             out = [Piece(base.value, scale, dy, True)]
         elif base.kind == "func":
@@ -355,6 +358,8 @@ class Typesetter:
             sub = self._flat(part.children, scale * c["scale"], dy + sdy * scale)
             if sub is None:
                 return None
+            if sub:                         # до основи — як складний степінь (ScriptBuilder): scripts.gap між чорнилом
+                sub[0] = replace(sub[0], attach=c["gap"] * scale)
             out += sub
         return out
 
