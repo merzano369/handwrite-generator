@@ -118,7 +118,8 @@ def test_stretch_of_virtual_glyph(S):
     rec = S.lib.variants("∫")[0]
     r2 = sg.make(rec, rec.h_px)                                          # удвічі вищий
     assert FineGrain.stretch_of(rec, S.lib) == 1.0
-    assert FineGrain.stretch_of(r2, S.lib) == pytest.approx(r2.h_px / rec.h_px)
+    assert r2.stretch_peak >= r2.h_px / rec.h_px                         # ділянки тягнуться не слабше за гліф
+    assert FineGrain.stretch_of(r2, S.lib) == pytest.approx(max(r2.h_px / rec.h_px, r2.stretch_peak))
 
 
 # ------------------------------------------------------------- рендер ----

@@ -81,7 +81,8 @@ class Spacer:
             return self.profiles.fine(rec, self.attach_geo.cfg["row_bin"]) if rec is not None else None
         return self.profiles.get(rec)
 
-    def _to_box(self, ink: float, pp, prec, cp, crec, pc: str = "", cc: str = "", bearings: bool = True) -> float:
+    def _to_box(self, ink: float, pp, prec, cp, crec, pc: str = "", cc: str = "", bearings: bool = True,
+                overlap: float | None = None) -> float:
         if self.cfg["mode"] != "ink":
             return ink
         L, R = self._profile(pp, prec, bearings), self._profile(cp, crec, bearings)
@@ -95,7 +96,7 @@ class Spacer:
         # ⑥ складена формула: між рамками її чорнила — інакше сусід «пірнає» між межами інтеграла/підстановки
         boxed = boxed or getattr(pp, "ink_profile", None) is not None or getattr(cp, "ink_profile", None) is not None
         if not bearings:                          # ⑥ приставлення: справжнє чорнило, за профілем, точна сітка
-            return self.attach_geo.box_gap(ink, L, sL, dL, R, sR, dR, 1.0)
+            return self.attach_geo.box_gap(ink, L, sL, dL, R, sR, dR, 1.0, overlap=overlap)
         return self.geo.box_gap(ink, L, sL, dL, R, sR, dR, 0.0 if boxed else None)
 
     def gap_profiles(self, pc: str, cc: str, lkey, rkey, context: str, scale: float, L, R,
@@ -113,7 +114,8 @@ class Spacer:
         """Проміжок перед символом cp (після pp) усередині слова/фрагмента."""
         attach = getattr(cp, "attach", None)
         if attach is not None:                  # ⑥ степінь/індекс до основи: задане значення між справжнім чорнилом
-            return GapResult(self._to_box(attach, pp, prec, cp, crec, bearings=False), attach, "attach", pc, cc)
+            return GapResult(self._to_box(attach, pp, prec, cp, crec, bearings=False,
+                                          overlap=getattr(cp, "attach_overlap", None)), attach, "attach", pc, cc)
         if cursive:
             ink = max(0.0, self.jitter.cursive(self.cfg["cursive_gap"]))
             src = "cursive"

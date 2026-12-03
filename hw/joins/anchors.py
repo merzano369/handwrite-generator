@@ -216,7 +216,7 @@ def _signature(lib, letters: dict, cfg: dict) -> dict:
 
 
 def _path(lib) -> str:
-    first = next(iter(lib.recs.values()))[0]
+    first = next(iter(lib.disk.values()))
     return os.path.join(os.path.dirname(first.file), "anchors.json")
 
 
@@ -241,7 +241,11 @@ def build(lib, letters: dict, cfg: dict | None = None) -> dict:
             continue
         rule = letters.get(key, {})
         for r in recs:
-            en, ex, why = find_anchors(lib.alpha(r), r.baseline_px, r.step_px,
+            # точки — у координатах гліфа з диска (ручна рамка, cutout.py, зсуває їх сама): зображення з диска,
+            # базова лінія гліфа з правками — переведена в ті самі координати
+            d = lib.disk.get(r.id, r)
+            dy = lib.offset(r.id)[1] if r.id in lib.disk else 0.0
+            en, ex, why = find_anchors(lib.alpha(d), r.baseline_px - dy, r.step_px,
                                        rule.get("entry", "auto"), rule.get("exit", "auto"), cfg)
             out["glyphs"][r.id] = {"key": key, "entry": en, "exit": ex, "entry_top": find_anchors.entry_top,
                                    "why": why}

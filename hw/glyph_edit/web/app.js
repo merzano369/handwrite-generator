@@ -15,6 +15,7 @@ const Ed = {
   params: [],                                  // групи параметрів модулів з сервера (збережені значення)
   paramDrafts: {},                             // група → {ключ: число}  (незаписані значення)
   undo: [], redo: [],
+  imgVer: 0,                                   // версія картинок гліфів (після збереження рамки — нові)
   tab: "metrics", scope: "variant",
   tabs: {},
 
@@ -104,7 +105,7 @@ const Ed = {
       d.title = `${it.id}` + (it.manual.length ? `\nправки варіанта: ${it.manual.join(", ")}` : "") +
         (it.manual_key.length ? `\nправки символу: ${it.manual_key.join(", ")}` : "");
       const label = it.key.startsWith("w:") ? it.key.slice(2) : it.key;
-      d.innerHTML = `<img src="/api/img/${it.id}.png?axis=0" loading="lazy"><div class="lbl">${label} · v${it.variant}</div>` +
+      d.innerHTML = `<img src="/api/img/${it.id}.png?axis=0&v=${this.imgVer}" loading="lazy"><div class="lbl">${label} · v${it.variant}</div>` +
         (it.manual.length ? `<span class="b man">✎</span>` : "") + (it.manual_key.length ? `<span class="b mank">✎</span>` : "") +
         (it.excluded ? `<span class="b ex">⊘</span>` : "") + (draft ? `<span class="b dr">●</span>` : "");
       d.onclick = (e) => this.click(it.id, e);
@@ -164,6 +165,8 @@ const Ed = {
     this.renderTab();
     this.schedulePreview();
   },
+  // незбережена рамка гліфа (вкладка «Обрізання»): точки й межі показуються під збережену рамку — їх не редагуємо
+  cropPending(gid) { const d = this.drafts[gid]; return !!d && "crop" in d; },
   title(gid) { const c = this.byId[gid]; return c ? `«${c.key.startsWith("w:") ? c.key.slice(2) : c.key}» варіант ${c.variant} (${gid})` : "—"; },
 
   // ------------------------------------------------------------ зміни ----
@@ -189,6 +192,7 @@ const Ed = {
       }
       this.undo = []; this.redo = [];
       this.cards = {};
+      this.imgVer++;                          // рамка/підсилення могли змінити зображення гліфів
       await this.loadList(); await this.ensureCards(this.sel);
       this.status("збережено: " + msg.join("; "), "ok");
       this.changed();
@@ -261,7 +265,10 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("beforeunload", (e) => { if (Ed.dirtyCount()) { e.preventDefault(); e.returnValue = ""; } });
 
-(async () => {
+// Старт — після DOMContentLoaded: тоді вже виконані ВСІ скрипти сторінки (вкладки, paramtab.js з Ed.initParamTabs).
+// Якщо стартувати одразу, відповіді сервера можуть прийти раніше, ніж довантажиться paramtab.js, і вкладки
+// параметрів («Дріб») мовчки не створяться.
+window.addEventListener("DOMContentLoaded", async () => {
   try {
     Ed.cfg = await (await Ed.api("/api/config")).json();
     Ed.scope = Ed.cfg.default_scope;
@@ -278,4 +285,4 @@ window.addEventListener("beforeunload", (e) => { if (Ed.dirtyCount()) { e.preven
     else if (Ed.list.length) await Ed.setSelection([Ed.list[0].id]);
     Ed.status("виберіть гліф ліворуч");
   } catch (e) { Ed.status("помилка: " + e.message, "err"); }
-})();
+});

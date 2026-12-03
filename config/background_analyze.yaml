@@ -1,0 +1,3 @@
+# Аналізатор фонів (python -m hw backgrounds analyze): фото → <фон>.json + маска <фон>_zone.png
+dir: inputs/backgrounds          # де фото фонів
+debug_dir: debug/backgrounds     # контрольні картинки: лінії (червоні; помаранчеві — дороблені), поле, дірки, пружина, зона (зелена)

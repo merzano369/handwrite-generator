@@ -12,6 +12,7 @@
   <nav class="tabs">
     <button data-tab="metrics" class="tab active">Відступи й метрики</button>
     <button data-tab="points" class="tab">Точки з'єднань</button>
+    <button data-tab="crop" class="tab">Обрізання</button>
   </nav>
   <span class="grow"></span>
   <span id="dirty" class="dirty" hidden>● незбережені зміни: <b id="dirtyN">0</b></span>
@@ -71,6 +72,13 @@
         <span><i class="dot ghost"></i>автоматична</span>
       </div>
     </div>
+    <div id="cropView" data-tab-for="crop" hidden>
+      <canvas id="ccv" width="620" height="520"></canvas>
+      <p class="hint">Уся сира клітинка. <span class="sw cauto"></span> пунктир — рамка автоматики,
+        <span class="sw ccrop"></span> червона — рамка гліфа (тягніть край або кут),
+        <span class="sw cboost"></span> помаранчеві — прямокутники підсилення (режим «Підсилення»: тягніть на порожньому
+        місці — новий, всередині — перемістити), <span class="sw base"></span> базова лінія.</p>
+    </div>
   </section>
 
   <section id="right">
@@ -93,7 +101,8 @@
       </div>
     </div>
     <div id="pointsPanel" data-tab-for="points" hidden></div>
-    <div data-tab-for="metrics points">
+    <div id="cropPanel" data-tab-for="crop" hidden></div>
+    <div data-tab-for="metrics points crop">
       <div id="paramsPanel"></div>
 
       <div class="ptitle">Прев'ю в тексті <span class="hint">(вибрані гліфи; з'єднання без випадкових відривів)</span></div>
@@ -105,6 +114,7 @@
 <script src="/app.js"></script>
 <script src="/metrics.js"></script>
 <script src="/points.js"></script>
+<script src="/crop.js"></script>
 <script src="/params.js"></script>
 <script src="/paramtab.js"></script>
 </body>

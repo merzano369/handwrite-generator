@@ -143,9 +143,16 @@ class InkGeometry:
         лише з одного боку (рядки чорнила сусідів — не далі за tolerance один від одного)."""
         return cls(dict(cfg, row_bin=cfg["attach_row_bin"]), sides=1)
 
-    def box_gap(self, ink_gap: float, L, sL, dyL, R, sR, dyR, weight: float | None = None) -> float:
-        """Рамковий проміжок (те, що ставить верстка), за якого між чорнилом буде ink_gap."""
-        return ink_gap - self.touch(L, sL, dyL, R, sR, dyR, weight)
+    def box_gap(self, ink_gap: float, L, sL, dyL, R, sR, dyR, weight: float | None = None,
+                overlap: float | None = None) -> float:
+        """Рамковий проміжок (те, що ставить верстка), за якого між чорнилом буде ink_gap.
+        overlap — ⑥ степінь: чорнило R може зайти лівіше за найправіше чорнило L (по ВСІЙ висоті, а не лише в
+        спільних смугах) щонайбільше на overlap кроків. Інакше висока дрібна деталь основи (крапка «i» у «sin»)
+        була б єдиною «спільною смугою», і степінь ставав би над основою. None — без обмеження."""
+        g = ink_gap - self.touch(L, sL, dyL, R, sR, dyR, weight)
+        if overlap is None or L is None or R is None:
+            return g
+        return max(g, -overlap - (R.ink_left * sR + (L.width - L.ink_right) * sL))
 
 
 def rescale(p: InkProfile, base_px: float, step_px: float, base2_px: float, step2_px: float) -> InkProfile:
@@ -165,7 +172,7 @@ class GlyphInkProfiles:
     def __init__(self, lib, cfg: dict):
         self.lib, self.cfg = lib, cfg
         self._p: dict[tuple, InkProfile] = {}
-        base = lib.base
+        base = lib.disk                                   # кеш — для гліфів з диска (ручна рамка — окремо, get)
         first = next(iter(base.values()))
         self.path = os.path.join(os.path.dirname(first.file), "ink_profiles.json")
         ids = sorted(f"{r.id}:{r.baseline_px:.3f}:{r.step_px:.3f}" for r in base.values())
@@ -190,10 +197,17 @@ class GlyphInkProfiles:
         return profile_from_mask(a > self.cfg["threshold"], r.baseline_px, r.step_px, self.cfg["row_bin"],
                                  self.cfg["min_pixels"])
 
+    def _cut(self, b) -> InkProfile:
+        key = ("cut", b.file, round(b.baseline_px, 4), round(b.step_px, 4))
+        p = self._p.get(key)
+        if p is None:
+            p = self._p[key] = self._compute(b)
+        return p
+
     def raw(self, gid: str) -> InkProfile:
         """Профіль сирого гліфа (як на диску), кроки сирого гліфа."""
         d = self._raw.get(gid)
-        return InkProfile.from_json(d) if d else self._compute(self.lib.base[gid])
+        return InkProfile.from_json(d) if d else self._compute(self.lib.disk[gid])
 
     def fine(self, rec, row_bin: float) -> InkProfile:
         """Профіль справжнього чорнила (без bearings) на іншій сітці висот — прямо з альфи гліфа з правками
@@ -212,11 +226,14 @@ class GlyphInkProfiles:
         if rec is None:
             return None
         bl, br = (rec.bearing_l, rec.bearing_r) if bearings else (0.0, 0.0)
-        key = (rec.id, round(rec.baseline_px, 4), round(rec.step_px, 4), bl, br)
+        key = (rec.id, rec.file, round(rec.baseline_px, 4), round(rec.step_px, 4), bl, br)
         p = self._p.get(key)
         if p is None:
             b = self.lib.base.get(rec.id)
-            p = self.raw(rec.id) if b is not None else self._compute(rec)
+            if b is not None and b.file != self.lib.disk[rec.id].file:   # ручна рамка/підсилення (cutout.py):
+                p = self._cut(b)                                        #   інше зображення — свій профіль
+            else:
+                p = self.raw(rec.id) if b is not None else self._compute(rec)
             if b is not None and (abs(b.baseline_px - rec.baseline_px) > 1e-6 or abs(b.step_px - rec.step_px) > 1e-6):
                 p = rescale(p, b.baseline_px, b.step_px, rec.baseline_px, rec.step_px)
             if bl or br:                                   # ручні поля: + — більше місця з цього боку

@@ -20,6 +20,17 @@ from ..glyph_render.raw import density_curve
 from .anchors import DEFAULTS as ANCHOR_DEFAULTS, _trace, axis, body_mask, endpoints
 from .strips import StripBank
 
+BRUTE_MAX = 4e7          # до стількох пар (піксель × точка кривої) — пряме порівняння (як було), далі — KD-дерево
+
+
+def nearest(G: np.ndarray, P: np.ndarray) -> np.ndarray:
+    """Індекс найближчої точки кривої P для кожного пікселя G. Короткі штрихи — прямим порівнянням; довгі (риска
+    перенесеного дробу на весь рядок) — KD-деревом: пряме порівняння там потребувало б десятки ГБ пам'яті."""
+    if len(G) * len(P) <= BRUTE_MAX:
+        return ((G[:, None, :] - P[None, :, :]) ** 2).sum(2).argmin(1)
+    from scipy.spatial import cKDTree
+    return cKDTree(P).query(G)[1]
+
 DEFAULTS = {
     "width_scale": 1.0,          # множник товщини лінії відносно хвостиків
     "min_width": 0.025,          # не тонше (кроки)
@@ -148,7 +159,7 @@ class JoinStroke:
             return
         gy, gx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
         G = np.stack([gx.ravel(), gy.ravel()], 1)
-        i = ((G[:, None, :] - P[None, :, :]) ** 2).sum(2).argmin(1)
+        i = nearest(G, P)
         dp = G - P[i]
         along = sn[i] + (dp * T[i]).sum(1)
         across = (dp * N[i]).sum(1)

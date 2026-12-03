@@ -82,6 +82,8 @@ hw/
   joins/           ③ з'єднання між гліфами
   spacing/         ④ відступи
   glyph_edit/      ⑤ налаштування й редагування гліфів (CLI + локальний веб-редактор)
+  studio/          ⑧ студія почерку: оболонка в браузері, розділи-класи (wizard, glyphs, settings, workspace),
+                   ConfigSchema (форми всіх config/*.yaml з DEFAULTS модулів), JobRunner (команди hw у фоні)
   extract/         аркуші → сирі клітинки без обробки (зараз: hw/glyphs/cut.py)
   qa/              перевірки гліфів (glyphcheck, quality, карантин)
   markup/          розмітка рядків + парсер LaTeX
@@ -89,6 +91,7 @@ hw/
   layout/          рядки → сторінки: переноси, дірки, зіткнення
   background/      аналіз фонів → PageGeom
   render/          рендер сторінки: hand (імітація руки) + ink (чорнило)
+  photo/           ⑦ фото-ефекти: blur — розмиття чорнила як у фото фону (config/blur.yaml)
   preview/         прев'ю окремих модулів (смужка слова, таблиця пар, сітка гліфів)
   cli.py
 config/
@@ -416,6 +419,12 @@ hw glyph sheet                         # контактний аркуш з по
   боці Python — група полів у `fields/` (`TopFields` — верхня межа); нове поле не зачіпає інших;
 * панель «контекст»: вибраний гліф у живих словах (`ає`, `на`, `ма`…) через справжні `joins` і `spacing`, тож видно, як правка впливає на з'єднання й відступи;
 * кнопка «Зберегти» робить `GlyphEditor.set(...)` і пише в `overrides.yaml`.
+* вкладка «Обрізання» (`web/crop.js`, `fields/crop.py`, бібліотека — `glyphs/cutout.py` `ManualCut`): рамка гліфа
+  в сирій клітинці (`crop`), підсилення чорнила всього гліфа (`gain`) і в прямокутниках (`boosts`) — для блідих
+  частин, які автоматика відрізала чи стерла (крапка «і»). `GlyphLibrary.disk` — гліфи як на диску, `base` —
+  disk ⊕ обрізання (інше зображення, точки зсунуті під нову рамку); `anchors.json` і кеш профілів чорнила
+  рахуються на `disk`. Ручні точки редактор зсуває під час збереження рамки (`shift_points`); точки й рамку
+  одного гліфа в одному пакеті не приймає.
 
 Бекенд — простий HTTP-сервер на стандартній бібліотеці + JSON API над `GlyphEditor`. Рендер прев'ю робить той самий `preview`-модуль, що й CLI.
 
@@ -446,6 +455,17 @@ hw glyph sheet                         # контактний аркуш з по
   ділянки розтягуються лише по y), `StretchedGlyphs` (віртуальний `GlyphRec` з `origin`, альфа через
   `GlyphLibrary.add_virtual`). `typeset/tall.py` — `TallGlyphFitter`: гліф заданої висоти для дужок, ∫, риски
   підстановки; `stretch_mode: zones | uniform` у кожному розділі. Аркуш: `python -m hw typeset stretch`.
+* Драбина високих знаків (`size: natural` у `int`, `sum`, `subst`, `fences`; `fixed` — як було, код у
+  будівнику): `typeset/ladder.py` — `TallLadder` (ступені «∫» → «∫@2», «(» → «(@2», вибір за висотою, пороги
+  `switch`), `typeset/sizing.py` — `NaturalSizer` (гліф у своєму розмірі; вищий ступінь або розтягування на
+  різницю через `TallGlyphFitter.at_least`; без стискання, крім `fences.shrink`), `typeset/span.py` —
+  `OperandSpan` (вираз біля знака до `ladder.stop`) і `InkHeights`. Висоту виразу міряє `Typesetter` у дві фази
+  ряду (`_build_signs`): спершу сусіди, тоді знак; бік — `Builder.operand_side` (∫ — праворуч, «|ₐᵇ» — ліворуч),
+  результат — `node.extra["span"]` (масштаб 1, переживає перебудову при переносі). Аркуш:
+  `python -m hw typeset ladder`.
+  Корінь (`builders/sqrt.py`, `size: natural`): знак як написаний; під високий вираз — `StretchedGlyphs` з
+  `typeset.stretch ⊕ sqrt.long_stroke` (`zones: single`, `direction: along` — `StrokeDirection` зсуває нові рядки
+  вбік за нахилом штриха; точки гліфа переносяться), засічка й перекладина — свого розміру.
 
 ### Контракт між typeset і render
 
@@ -455,7 +475,7 @@ Typeset видає лише дані, без зображень:
 @dataclass(frozen=True)
 class GlyphItem:  rec: GlyphRec; at: Pt; sx: float; sy: float; nojit: bool = False
 @dataclass(frozen=True)
-class StrokeItem: pts: tuple[Pt, ...]; width: float; kind: Literal["frac","connect","sqrt","box","bracket","table"]
+class StrokeItem: pts: tuple[Pt, ...]; width: float; kind: Literal["frac","connect","sqrt","box","bracket"]
 @dataclass(frozen=True)
 class Box:  w: float; h: float; d: float; items: tuple[GlyphItem | StrokeItem, ...]
 @dataclass(frozen=True)
@@ -524,11 +544,21 @@ def render(sources, cfgs, seed):
 6. **Далі:** формули (`typeset`), переноси й сторінки (`layout`), імітація руки й чорнило (`render`).
    6.1 зроблено (на перевірці): `markup/mathtree.py` (парсер LaTeX → дерево; перенесено зі старого коду після
    перевірки на всіх формулах), `typeset/box.py` (Box, GlyphItem, StrokeItem), `typeset/builders/` (frac, scripts,
-   sqrt, bigop: int/sum/subst, fences, tables: cases/bracket/table/boxed — кожна конструкція окремим класом зі своїм
+   sqrt, bigop: int/sum/subst, fences, tables: cases/bracket/boxed (таблиць немає) — кожна конструкція окремим класом зі своїм
    розділом `config/typeset.yaml`), `typeset/typesetter.py` (формула → Piece/Compound для верстки, hlist з ④
    відступами), `typeset/ink.py` (чорнило й профіль боксу), `typeset/render.py` (рендер Compound, штрихи з довгих
    ліній), `typeset/measure.py` (дроби з фото), `typeset/preview.py`. Layout: `tall_lines` — просте правило місця.
    Лінії рукою — `typeset/handline.py` (HandLine: хвиля, тиск, початок/закінчення, загин; стиль на вид лінії).
    Товщина масштабованих гліфів — `glyph_render/thickness.py` (ThicknessCompensator: карта відстаней).
+   6.3 зроблено (на перевірці): лише розмиття як у фото (імітацію руки скасовано автором) — пакет `photo/blur/`
+   (`config/blur.yaml`): `probes.py` (виміри: краї аркуша/дірок, лінії розлиновки й поля, край чорнила),
+   `fit.py` (підгонка профілів пачкою), `field.py` (BlurField: розфокус по зонах + спільне видовження/змаз),
+   `estimator.py` (BlurEstimator, кеш `inputs/backgrounds/<фон>_blur.json`), `apply.py` (InkBlur: розмиття альфи
+   на різницю «фон − власна м'якість чорнила», калібрування InkCalibration), `sheet.py` (прев'ю).
+   Рендер: `render_page(..., blur=None)` — як без модуля.
+   Профіль фону — `background/profile.py` (ProfileStore + ProfilePart): усе, що модулі міряють на фото фону,
+   будується автоматично в `inputs/backgrounds/<фон>_profile.yaml` (частина перебудовується, коли змінилось фото
+   або її налаштування); ручні правки фону — `<фон>_manual.yaml` (не перезаписується). Частина `blur` —
+   `photo/blur/estimator.py: BlurPart`. Команда `python -m hw backgrounds prepare [--force]`.
 
 Кожен етап — окреме погодження перед початком.

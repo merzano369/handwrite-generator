@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import collections
 import json
+import os
 
 import numpy as np
 import yaml
@@ -94,3 +95,30 @@ def write(result: dict, path: str) -> str:
         fh.write("# Виміряно на ваших фото (python -m hw spacing fit). Одиниці — кроки лінії, проміжок між чорнилом.\n")
         yaml.safe_dump(result, fh, allow_unicode=True, sort_keys=False, width=120)
     return path
+
+
+def table_from_fit(result: dict, old: dict | None = None) -> dict:
+    """Таблиця spacing.table з вимірів: «КЛАС|*» (після класу), «*|КЛАС» (перед класом), точні пари.
+    Правила старої таблиці, яких виміри не дали (напр. оцінки для рідкісних класів), лишаються."""
+    table = dict(old or {})
+    table.update({f"{c}|*": v for c, v in result["left"].items()})
+    table.update({f"*|{c}": v for c, v in result["right"].items()})
+    table.update(result["pairs"])
+    return table
+
+
+def apply(fit_path: str, config_dir: str | None = None) -> dict:
+    """Записати виміряне (spacing fit) у config/spacing.yaml: default, word, table. Коментарі решти файлу
+    лишаються; стара версія — у config/backups/. → записані значення."""
+    from ..core import config as C
+    from .spacer import DEFAULTS as SD
+    with open(fit_path, encoding="utf-8") as fh:
+        res = yaml.safe_load(fh)
+    d = config_dir or C.CONFIG_DIR
+    cur = C.load("spacing", SD, d)
+    vals = {"default": res["default"], "table": table_from_fit(res, cur["table"])}
+    if res.get("word") is not None:
+        vals["word"] = res["word"]
+    C.update_section("spacing", "", vals, d, os.path.join(d, "backups"))
+    return vals
+

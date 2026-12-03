@@ -275,32 +275,73 @@ def test_brace_zones_balanced(S):
 
 # ------------------------------------------------------------ розтягування ----
 
+def stretchers(S):
+    cfg = S.cfg["typeset"]["stretch"]
+    return {m: VerticalStretcher(dict(cfg, method=m)) for m in ("smooth", "linear")}
+
+
 def test_warp_keeps_ends_pixel_exact(S):
+    """Кінці гліфа (end_guard — гачки, засічки, закруглення) — піксель у піксель як написано, обидва способи."""
     sg = StretchedGlyphs(S.lib, S.cfg["typeset"]["stretch"])
-    for k in ("[@2", "(@2", "{@3", "∫@2"):
-        for r in S.lib.variants(k):
-            a = S.lib.alpha(r)
-            zones = sg.zones(r)
-            add = 57
-            b = VerticalStretcher.warp(a, zones, add)
-            assert b.shape == (a.shape[0] + add, a.shape[1])
-            y0, y1 = zones[0][0], zones[-1][1]
-            assert np.array_equal(b[:y0], a[:y0])                       # верхній кінець — як написано
-            assert np.array_equal(b[y1 + add:], a[y1:])                 # нижній — як написано
-            assert VerticalStretcher.forward(zones, add, a.shape[0]) == a.shape[0] + add
+    for method, vs in stretchers(S).items():
+        for k in ("[@2", "(@2", "{@3", "∫@2"):
+            for r in S.lib.variants(k):
+                a = S.lib.alpha(r)
+                zones = sg.zones(r)
+                add = 57
+                p = vs.profile(a, zones, add)
+                b = vs.apply(a, p)
+                assert b.shape == (a.shape[0] + add, a.shape[1])
+                y0, y1 = p.parts[0][0], p.parts[-1][1]                  # перший / останній рядок, що тягнеться
+                ys = np.nonzero((a >= vs.cfg["threshold"]).any(1))[0]
+                guard = vs.cfg["end_guard"] * (ys[-1] - ys[0] + 1)
+                assert y0 >= ys[0] + guard - 1 and y1 <= ys[-1] + 1 - guard + 1, (method, r.id)
+                assert np.array_equal(b[:y0], a[:y0]), (method, r.id)            # верхній кінець — як написано
+                assert np.array_equal(b[y1 + add:], a[y1:]), (method, r.id)      # нижній — як написано
+                assert p.forward(a.shape[0]) == a.shape[0] + add
+
+
+def test_linear_method_is_old_algorithm(S):
+    """method: linear — рівно старий спосіб (незалежна формула: ділянка тягнеться рівномірно, решта — зсув)."""
+    vs = stretchers(S)["linear"]
+    sg = StretchedGlyphs(S.lib, S.cfg["typeset"]["stretch"])
+    for k in ("[@2", "{@3"):
+        r = S.lib.variants(k)[0]
+        a, zones, add = S.lib.alpha(r), sg.zones(r), 73
+        total = sum(y1 - y0 for y0, y1 in zones)
+        src, shift, left = np.arange(a.shape[0] + add, dtype=float), 0, add
+        ref = src.copy()
+        for n, (y0, y1) in enumerate(zones):
+            ad = left if n == len(zones) - 1 else int(round(add * (y1 - y0) / total))
+            left -= ad
+            L = y1 - y0 + ad
+            o0 = y0 + shift
+            inside, after = (src >= o0) & (src < o0 + L), src >= o0 + L
+            ref[inside] = y0 + (src[inside] - o0) * (y1 - y0) / L
+            ref[after] = src[after] - (shift + ad)
+            shift += ad
+        assert np.allclose(vs.profile(a, zones, add).source_rows(), ref, atol=1e-9)
+        m = np.repeat(ref[:, None].astype(np.float32), a.shape[1], 1)
+        mx = np.repeat(np.arange(a.shape[1], dtype=np.float32)[None, :], len(ref), 0)
+        want = cv2.remap(a, mx, m, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        assert np.allclose(vs.warp(a, zones, add), want, atol=1e-6)
 
 
 def test_warp_does_not_thicken_stroke(S):
     f = finder(S)
-    for r in S.lib.variants("[@2") + S.lib.variants("(@2"):
-        a = S.lib.alpha(r)
-        zones = f.find(a)
-        b = VerticalStretcher.warp(a, zones, a.shape[0])               # удвічі вище
-        w_src = np.median([len(np.nonzero(row >= f.cfg["threshold"])[0]) for row in a[zones[0][0]:zones[0][1]]])
-        add0 = VerticalStretcher.forward(zones, a.shape[0], zones[0][0])
-        add1 = VerticalStretcher.forward(zones, a.shape[0], zones[0][1])
-        w_dst = np.median([len(np.nonzero(row >= f.cfg["threshold"])[0]) for row in b[int(add0):int(add1)]])
-        assert abs(w_dst - w_src) <= 1.0, r.id
+    for method, vs in stretchers(S).items():
+        for r in S.lib.variants("[@2") + S.lib.variants("(@2"):
+            a = S.lib.alpha(r)
+            zones = f.find(a)
+            add = a.shape[0]                                            # удвічі вище
+            p = vs.profile(a, zones, add)
+            b = vs.apply(a, p)
+            z0, z1 = zones[0]
+            q = (z1 - z0) // 4                                          # середина ділянки
+            w_src = np.median([len(np.nonzero(row >= f.cfg["threshold"])[0]) for row in a[z0 + q:z1 - q]])
+            o0, o1 = int(p.forward(z0 + q)), int(p.forward(z1 - q))
+            w_dst = np.median([len(np.nonzero(row >= f.cfg["threshold"])[0]) for row in b[o0:o1]])
+            assert abs(w_dst - w_src) <= 1.0, (method, r.id, w_src, w_dst)
 
 
 def test_fence_zones_cover_content_and_keep_proportion(S):
@@ -355,11 +396,15 @@ def test_fallbacks_and_modes(S):
 
 
 def test_integral_sign_stretched_on_zones(S):
+    """Знак ∫ розтягується лише під високий вираз (драбина, tests/test_tall_ladder.py) — і тоді на прямих
+    ділянках, у своїй пропорції; під невисокий вираз — як написаний."""
     ts = make_ts(S, 1)
-    b = compound(ts, r"$\int_{0}^{1}$", "int")
-    sign = b.glyphs("int")[0]
-    if ts.tall.stretched.zones(S.lib.base[sign.rec.origin or sign.rec.id]):
-        assert "~vs" in sign.rec.id and sign.sy == pytest.approx(sign.sx, rel=0.03)
+    plain = compound(ts, r"$\int_{0}^{1}x\,dx$", "int").glyphs("int")[0]
+    assert "~vs" not in plain.rec.id and plain.sy == pytest.approx(plain.sx)
+    ts = make_ts(S, 1, int__grow_with_operand=True)                      # ріст під вираз (у конфігу вимкнено)
+    sign = compound(ts, r"$\int\frac{a}{b}dx$", "int").glyphs("int")[0]
+    assert ts.tall.stretched.zones(S.lib.base[sign.rec.origin or sign.rec.id])
+    assert "~vs" in sign.rec.id and sign.sy == pytest.approx(sign.sx, rel=0.03)
 
 
 def test_virtual_glyph_not_in_library_and_calib_from_origin(S):

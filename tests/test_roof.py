@@ -148,7 +148,9 @@ def test_roof_overlaps_bar(S, overlap):
 
 
 def test_long_roof_chains_different_variants_with_joins(S):
-    ts = plain(ts_with(S))
+    """Старий спосіб стиків (sqrt_roof.joins: bridge): проміжок + лінія стику. Новий (overlap) —
+    tests/test_roof_texture.py."""
+    ts = plain(ts_with(S, sqrt_roof__joins="bridge"))
     rc = ts.cfg["sqrt_roof"]
     c = sqrt_box(ts, LONG)
     segs, joins = c.segments(), c.joins()

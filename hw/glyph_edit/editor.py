@@ -7,6 +7,7 @@
   BearingFields  місце біля чорнила          (④)
   MetricFields   базова лінія, масштаб, exclude, примітка (①)
   TopFields      верхня межа гліфа (пара до базової лінії)
+  CropFields     обрізання з сирої клітинки: рамка, підсилення чорнила (glyphs/cutout.py)
 Параметри модулів з config/*.yaml (напр. дах кореня) — params.py: прев'ю з незаписаними значеннями, запис.
 Пакет змін {ціль: {поле: значення | None}} перевіряється повністю (тими самими функціями, що й генератор)
 і записується атомарно, з резервною копією (store.py). None — прибрати поле (повернути авто/успадковане).
@@ -22,6 +23,7 @@ from ..glyphs.library import VariantPicker
 from ..joins import anchors as JA
 from ..spacing.classes import Classifier
 from .fields.bearings import BearingFields
+from .fields.crop import CropFields, shift_points
 from .fields.joins import JoinFields
 from .fields.metrics import MetricFields
 from .fields.top import TopFields
@@ -42,11 +44,14 @@ DEFAULTS = {
     "baseline_limit": 0.3,            # |baseline| не більше (кроки)
     "scale_range": [0.6, 1.6],
     "top_range": [0.05, 3.0],         # межі верхньої межі гліфа (кроки над базовою лінією)
+    "gain_range": [0.2, 8.0],         # межі підсилення чорнила всього гліфа (обрізання)
+    "boost_range": [0.2, 15.0],       # межі підсилення в прямокутнику (обрізання)
     "steps": {                        # крок поля: [звичайний, ++]
         "bearing": [0.005, 0.02],
         "baseline": [0.005, 0.02],
         "scale": [0.01, 0.05],
         "top": [0.005, 0.02],
+        "gain": [0.05, 0.5],
     },
     "default_scope": "variant",       # variant — правка одного варіанта; key — усіх варіантів символу
     "preview": {
@@ -167,7 +172,8 @@ class GlyphEditor:
             self.lib.attach_anchors(JA.ensure(self.lib, self.letters))
         self.profiles = setup.spacer.profiles
         self.classifier = Classifier(setup.cfg["spacing"]["classes"])
-        self.groups = [JoinFields(self.cfg), BearingFields(self.cfg), MetricFields(self.cfg), TopFields(self.cfg)]
+        self.groups = [JoinFields(self.cfg), BearingFields(self.cfg), MetricFields(self.cfg), TopFields(self.cfg),
+                       CropFields(self.cfg)]
         self.field_group = {f: g for g in self.groups for f in g.fields}
         self.params = {p["id"]: ConfigParams(p, setup.cfg, config_dir) for p in self.cfg["params"]
                        if ConfigParams.find(setup.cfg, p["config"], p["section"].split(".")) is not None}
@@ -247,7 +253,11 @@ class GlyphEditor:
                 vals = [g.clean(f, v, r, is_key) for r in recs]
                 cf[f] = vals[0]
             out[target] = cf
-        merged = self.store.merged(self.store.load(), out)
+        saved = self.store.load()
+        merged = self.store.merged(saved, out)
+        for target in out:                                  # нова рамка → ручні точки під неї (той самий штрих)
+            shift_points(self, target, saved, merged, out)
+        merged = self.store.merged(saved, out)
         for target in out:                                  # повна перевірка тими самими функціями, що й генератор
             for r in self._target_recs(target)[1]:
                 self.lib.effective(r.id, merged)

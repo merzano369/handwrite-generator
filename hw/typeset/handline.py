@@ -4,7 +4,7 @@
 На ваших фото такі лінії: тонкі (як звичайний штрих), трохи хвилясті, на початку трохи густіші, а в кінці
 тоншають і бліднуть (ручка відривається), інколи з ледь помітним загином. Тут ламана з верстки
 (кроки → px сторінки) перетворюється на щільний шлях з:
-  * хвилею — плавне відхилення по нормалі (сума двох синусоїд з випадковою фазою), wave_amp × крок;
+  * хвилею — плавне відхилення по нормалі (HandWave, core/wave.py: дві синусоїди з випадковою фазою), wave_amp × крок;
   * тиском — повільна зміна товщини й щільності вздовж (width_jitter, density_jitter);
   * початком — start_len: товщина/щільність від start_width/start_density до повної (0 — одразу повна);
   * закінченням — end_len: плавно тоншає до end_width і блідне до end_density (smoothstep), а не обрубано;
@@ -17,6 +17,8 @@ import math
 import random
 
 import numpy as np
+
+from ..core.wave import HandWave
 
 STYLE_DEFAULTS = {
     "wave_amp": 0.006,         # амплітуда хвилі (кроки)
@@ -59,9 +61,7 @@ class HandLine:
         N = np.stack([T[:, 1], -T[:, 0]], 1)                # нормаль «угору» для лінії зліва направо
         t = u / L
         # хвиля
-        wl = [rng.uniform(*s["wave_len"]) * step for _ in range(2)]
-        ph = [rng.uniform(0, 2 * math.pi) for _ in range(2)]
-        wave = sum(math.sqrt(0.5) * np.sin(2 * math.pi * u / w + p) for w, p in zip(wl, ph))
+        wave = HandWave(s["wave_len"], step, rng)(u)
         P = P + N * (s["wave_amp"] * step * wave * np.sin(np.pi * t) ** 0.5)[:, None]   # на кінцях хвиля згасає
         # загин у кінці
         fl = s["flick_len"] * step

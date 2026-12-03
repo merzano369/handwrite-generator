@@ -18,6 +18,7 @@ import yaml
 from PIL import Image
 
 from ..core import config as C
+from .cutout import FIELDS as CUT_FIELDS, ManualCut
 
 DEFAULTS = {
     "root": "glyphs",
@@ -77,13 +78,20 @@ class GlyphRec:
     bearing_l: float = 0.0               # ④ ручна добавка місця зліва від чорнила (кроки; − — тісніше)
     bearing_r: float = 0.0               # ④ ручна добавка місця справа від чорнила
     origin: str | None = None            # віртуальний гліф (розтягнутий, stretch.py): id гліфа-джерела
+    stretch_peak: float = 1.0            # віртуальний гліф: найбільше місцеве розтягнення рядків (stretch.py)
+    stretch_smoothed: bool = False       # віртуальний гліф: штрих уже згладжений перед розтягуванням (stretch.py,
+                                         #   method smooth) — grain.py не розмиває край удруге (товщав би)
     top: float | None = None             # ⑤ ручна верхня межа: висота над базовою лінією (кроки); None — авто
                                          #   (верх чорнила, GlyphLibrary.top) — на генерацію поки не впливає
+    cell_crop: tuple | None = None       # рамка гліфа в px сирої клітинки (x0, y0, x1, y1); None — не з клітинки
+    cell_w: int = 0                      # розмір сирої клітинки, px
+    cell_h: int = 0
 
 
 class GlyphLibrary:
-    """Гліфи як дані. base — записи як на диску (без ручних правок; з авто-точками після attach_anchors);
-    recs — те, чим користується генератор: base ⊕ overrides.yaml (шар символу, потім шар варіанта),
+    """Гліфи як дані. disk — записи як на диску (з авто-точками після attach_anchors); base — disk ⊕ ручне
+    обрізання (cutout.py: crop/gain/boosts варіанта — інше зображення, точки зсунуті під нову рамку; без цих
+    полів base = disk); recs — те, чим користується генератор: base ⊕ overrides.yaml (шар символу, потім шар варіанта),
     без виключених (exclude.txt і exclude: true). Ручні правки можна перезастосувати (apply) — редактор
     так показує незбережені зміни, а потім повертає збережені."""
 
@@ -93,6 +101,8 @@ class GlyphLibrary:
         self.homoglyphs = homoglyphs
         self.overrides = overrides or {}
         self.base = base if base is not None else {r.id: r for lst in recs.values() for r in lst}
+        self.disk = dict(self.base)          # як на диску; base перебудовується з disk у apply (ручне обрізання)
+        self.cut = None                      # cutout.ManualCut (load) — None: ручного обрізання немає
         self.excluded_file = excluded_file or set()
         self.ink_threshold = float(DEFAULTS["ink_threshold"])
         self.anchor_providers: list = []      # ③/⑥ автоматичні точки для гліфів, яких не покриває anchors.json
@@ -119,16 +129,20 @@ class GlyphLibrary:
                 base[gid] = GlyphRec(id=gid, key=key, variant=m["variant"], kind=m["kind"], lines=m["lines"],
                                      file=os.path.join(ddir, m["file"]), step_px=st, w_px=m["w"], h_px=m["h"],
                                      baseline_px=m["baseline"], width=m["w"] / st, ascent=m["baseline"] / st,
-                                     descent=(m["h"] - m["baseline"]) / st)
+                                     descent=(m["h"] - m["baseline"]) / st,
+                                     cell_crop=tuple(m["crop"]) if "crop" in m else None,
+                                     cell_w=int(m.get("w_px", 0)), cell_h=int(m.get("h_px", 0)))
         lib = cls({}, cfg["homoglyphs"], ov, base, excl)
         lib.ink_threshold = float(cfg["ink_threshold"])
+        if "core_blueness" in idx and "params" in idx:
+            lib.cut = ManualCut(os.path.join(root, cfg["source"]), idx["core_blueness"], idx["params"])
         lib.apply(ov)
         return lib
 
     def effective(self, gid: str, overrides: dict | None = None) -> GlyphRec | None:
         """Запис гліфа з ручними правками (None — виключений)."""
         ov = self.overrides if overrides is None else overrides
-        r = self.base[gid]
+        r = self.cut_rec(gid, ov)
         if gid in self.excluded_file:
             return None
         r = apply_overrides(r, ov.get(r.key) or {}, ov.get(gid) or {})
@@ -139,6 +153,8 @@ class GlyphLibrary:
     def apply(self, overrides: dict) -> None:
         """Перезастосувати ручні правки до всіх гліфів (порядок символів і варіантів — як на диску)."""
         self.overrides = overrides
+        for gid in self.disk:                 # base = disk ⊕ ручне обрізання (той самий dict — посилання не губляться)
+            self.base[gid] = self.cut_rec(gid, overrides)
         recs: dict[str, list[GlyphRec]] = {}
         for gid, b in self.base.items():
             r = self.effective(gid, overrides)
@@ -149,9 +165,9 @@ class GlyphLibrary:
     def attach_anchors(self, anchors: dict) -> None:
         """③ Точки з anchors.json (автоматика) → base.entry/exit; поверх — ручні правки overrides.yaml."""
         g = anchors.get("glyphs", {})
-        for gid, r in self.base.items():
+        for gid, r in self.disk.items():
             a = g.get(gid, {})
-            self.base[gid] = replace(r, entry=Anchor.from_dict(a.get("entry")), exit=Anchor.from_dict(a.get("exit")),
+            self.disk[gid] = replace(r, entry=Anchor.from_dict(a.get("entry")), exit=Anchor.from_dict(a.get("exit")),
                                      entry_top=Anchor.from_dict(a.get("entry_top")))
         self._provide_anchors()
         self.apply(self.overrides)
@@ -165,12 +181,34 @@ class GlyphLibrary:
         self.apply(self.overrides)
 
     def _provide_anchors(self) -> None:
+        """Точки рахуються на гліфах з диска (координати рамки з диска); ручна рамка зсуває їх у apply."""
         for p in self.anchor_providers:
-            for gid, r in self.base.items():
+            for gid, r in self.disk.items():
                 got = p.anchors(self, r) or {}
                 upd = {k: v for k, v in got.items() if v is not None and getattr(r, k) is None}
                 if upd:
-                    self.base[gid] = replace(r, **upd)
+                    self.disk[gid] = replace(r, **upd)
+
+    # ------------------------------------------------------ ручне обрізання ----
+    def cut_rec(self, gid: str, overrides: dict | None = None) -> GlyphRec:
+        """Гліф з диска з ручною рамкою/підсиленням варіанта (cutout.py); без правок — як на диску.
+        Ці поля — лише для варіанта (у кожного своя клітинка), шар символу їх не має."""
+        ov = self.overrides if overrides is None else overrides
+        r = self.disk[gid]
+        kov = ov.get(r.key) or {}
+        bad = [f for f in CUT_FIELDS if f in kov]
+        if bad:
+            raise C.ConfigError(f"overrides.yaml: {r.key}: {bad} задаються лише для варіанта (у кожного своя клітинка)")
+        vov = ov.get(gid) or {}
+        if self.cut is None:
+            if ManualCut.wanted(vov):
+                raise C.ConfigError(f"overrides.yaml: {gid}: обрізання недоступне (немає параметрів derive в index.json)")
+            return r
+        return self.cut.apply(r, vov)
+
+    def offset(self, gid: str, overrides: dict | None = None) -> tuple[float, float]:
+        """Зсув координат гліфа з диска → гліфа з ручною рамкою: (x, y) → (x + dx, y + dy)."""
+        return ManualCut.offset(self.disk[gid], self.cut_rec(gid, overrides))
 
     # ------------------------------------------------------------------ пошук ----
     def resolve(self, key: str) -> str | None:
@@ -195,6 +233,8 @@ class GlyphLibrary:
 
     def alpha(self, rec: GlyphRec) -> np.ndarray:
         a = self._alpha.get(rec.file)
+        if a is None and self.cut is not None:
+            a = self.cut.alpha(rec.file)               # гліф з ручною рамкою (cutout.py)
         if a is None:
             a = np.asarray(Image.open(rec.file), np.float32) / 255.0
             self._alpha[rec.file] = a
@@ -261,7 +301,7 @@ EXIT_BOTTOM_MAX = 0.28        # ручний вихід не вище цього
 
 OVERRIDE_FIELDS = {"baseline", "scale", "density_gamma", "exclude", "note",
                    "entry", "exit", "entry_top", "entry_type", "joinable_in", "joinable_out",
-                   "bearing_l", "bearing_r", "top"}
+                   "bearing_l", "bearing_r", "top", "crop", "gain", "boosts"}
 
 
 def load_overrides(path: str) -> dict:

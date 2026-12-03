@@ -23,6 +23,11 @@ class Builder:
     def classes(self, node: Node, ts) -> tuple[str, str]:
         return "SYMBOL", "SYMBOL"
 
+    # бік сусіднього виразу, під висоту якого росте конструкція (∫ — right, «|ₐᵇ» — left); None — не росте.
+    # Typesetter міряє цей вираз (span.OperandSpan) і кладе (низ, верх) у node.extra["span"] (масштаб 1).
+    def operand_side(self, node: Node, ts) -> str | None:
+        return None
+
 
 def glyph_box(rec, scale: float, role: str = "", edge_px=None, sy: float | None = None) -> Box:
     """Один гліф: базова лінія гліфа — на базовій лінії боксу, лівий край кропу — x=0."""

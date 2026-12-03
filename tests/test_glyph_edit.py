@@ -310,3 +310,16 @@ def test_server_top(ed):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_web_init_waits_for_all_scripts():
+    """Старт редактора — після DOMContentLoaded: інакше вкладки параметрів («Дріб», paramtab.js) можуть мовчки
+    не створитися, якщо відповіді сервера прийдуть раніше, ніж довантажиться paramtab.js (так зникала «Дріб»)."""
+    import re
+    web = os.path.join(os.path.dirname(abspath("hw/glyph_edit/editor.py")), "web")
+    app = open(os.path.join(web, "app.js"), encoding="utf-8").read()
+    html = open(os.path.join(web, "index.html"), encoding="utf-8").read()
+    assert 'window.addEventListener("DOMContentLoaded", async () => {' in app
+    assert "Ed.initParamTabs" in app and not re.search(r"^\(async \(\) => \{", app, re.M)
+    scripts = re.findall(r'<script src="/([\w.]+)"', html)
+    assert scripts[0] == "app.js" and "paramtab.js" in scripts and "crop.js" in scripts

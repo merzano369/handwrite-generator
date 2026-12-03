@@ -26,8 +26,14 @@ class ScriptBuilder(Builder):
             if part is None:
                 continue
             sc = ts.hlist(part.children, scale * c["scale"], key, c["edge_px"])
-            b.add(sc, ts.attacher.dx(base, sc, dy * scale, c["gap"] * scale), dy * scale)
+            ov = self.overlap(key, scale)
+            b.add(sc, ts.attacher.dx(base, sc, dy * scale, c["gap"] * scale, overlap=ov), dy * scale)
         return b
+
+    def overlap(self, key: str, scale: float) -> float | None:
+        """Наскільки степінь (sup) / індекс (sub) може зайти над/під основу (кроки); None — без обмеження."""
+        v = self.cfg[f"{key}_overlap"]
+        return None if v is None else v * scale
 
     def classes(self, node, ts):
         return ts.classes_of(node.children[0])

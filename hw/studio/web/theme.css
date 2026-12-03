@@ -1,0 +1,130 @@
+/* ⑧ Студія почерку: тема й адаптивна оболонка.
+   Ширини: > 1100 px — меню збоку завжди; ≤ 1100 — меню виїжджає по ☰; ≤ 640 — телефон (одна колонка, більші кнопки). */
+:root {
+  --bg: #f3f5f9; --card: #fff; --line: #dde2ea; --text: #1d2330; --muted: #5d6676; --accent: #3b6fd8;
+  --accent-soft: #e8effd; --ok: #1b7a3a; --ok-soft: #e3f4e8; --warn: #b35c00; --warn-soft: #fff1df;
+  --err: #b3261e; --err-soft: #fde8e6; --radius: 10px; --nav-w: 248px; --top-h: 52px;
+  --shadow: 0 1px 2px rgba(20, 30, 50, .06), 0 4px 14px rgba(20, 30, 50, .05);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+a { color: var(--accent); }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+.grow { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+[hidden] { display: none !important; }
+
+/* ------------------------------------------------------------ верх ---- */
+.top { position: sticky; top: 0; z-index: 30; height: var(--top-h); display: flex; align-items: center; gap: 10px;
+  padding: 0 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 17px; color: var(--text); text-decoration: none; white-space: nowrap; }
+.icon-btn { border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 8px; border-radius: 8px;
+  cursor: pointer; color: var(--text); }
+.icon-btn:hover { background: var(--bg); }
+#menuBtn { display: none; }
+.job-pill { border: 1px solid var(--line); background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+  padding: 5px 12px; font-size: 13px; cursor: pointer; max-width: 50vw; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.job-pill.ok { background: var(--ok-soft); color: var(--ok); }
+.job-pill.err { background: var(--err-soft); color: var(--err); }
+
+/* ---------------------------------------------------------- оболонка ---- */
+.shell { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); min-height: calc(100vh - var(--top-h)); }
+.nav { background: var(--card); border-right: 1px solid var(--line); padding: 12px 10px; position: sticky;
+  top: var(--top-h); height: calc(100vh - var(--top-h)); overflow: auto; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; color: var(--text);
+  text-decoration: none; margin-bottom: 2px; }
+.nav a:hover { background: var(--bg); }
+.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav .ico { width: 22px; text-align: center; font-size: 17px; }
+.nav .badge { margin-left: auto; font-size: 11.5px; background: var(--warn-soft); color: var(--warn); border-radius: 999px;
+  padding: 0 7px; }
+.nav .foot { margin-top: 14px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.view { padding: 18px 22px 80px; min-width: 0; }
+.view.full { padding: 0; }
+.scrim { position: fixed; inset: var(--top-h) 0 0 0; background: rgba(15, 20, 30, .35); z-index: 19; }
+
+/* ----------------------------------------------------------- картки ---- */
+.page-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.page-head p { margin: 2px 0 0; color: var(--muted); max-width: 900px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
+  box-shadow: var(--shadow); margin-bottom: 14px; min-width: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.cards > .card { margin: 0; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stack > * + * { margin-top: 8px; }
+.intro { background: var(--accent-soft); border: 1px solid #c9d8f6; border-radius: var(--radius); padding: 10px 14px;
+  margin-bottom: 14px; }
+
+/* ----------------------------------------------------------- кнопки ---- */
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #c5cad3; background: #f7f8fa;
+  color: var(--text); border-radius: 8px; padding: 7px 13px; font: inherit; font-size: 14px; cursor: pointer;
+  text-decoration: none; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.danger { color: var(--err); }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--bg);
+  color: var(--muted); white-space: nowrap; }
+.tag.ok { background: var(--ok-soft); color: var(--ok); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.tag.err { background: var(--err-soft); color: var(--err); }
+.tag.info { background: var(--accent-soft); color: var(--accent); }
+
+/* ------------------------------------------------------------ поля ---- */
+input[type=text], input[type=number], input[type=search], select, textarea {
+  font: inherit; font-size: 14px; padding: 6px 9px; border: 1px solid #c5cad3; border-radius: 7px; background: #fff;
+  color: var(--text); min-width: 0; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #bcd0f5; border-color: var(--accent); }
+textarea { width: 100%; resize: vertical; }
+.switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; background: #c5cad3; border-radius: 999px; transition: .15s; cursor: pointer; }
+.switch span::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff;
+  border-radius: 50%; transition: .15s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::before { transform: translateX(18px); }
+
+/* --------------------------------------------------- журнал команди ---- */
+.dock { position: fixed; right: 16px; bottom: 16px; width: min(640px, calc(100vw - 32px)); max-height: 46vh; z-index: 40;
+  display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(20, 30, 50, .18); }
+.dock-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); }
+.log { margin: 0; padding: 10px 14px; overflow: auto; font: 12.5px/1.45 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap; word-break: break-word; background: #fbfcfd; flex: 1; border-radius: 0 0 var(--radius) var(--radius); }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1d2330; color: #fff;
+  padding: 9px 16px; border-radius: 8px; z-index: 50; max-width: calc(100vw - 32px); box-shadow: var(--shadow); }
+.toast.err { background: var(--err); }
+.toast.ok { background: var(--ok); }
+
+/* -------------------------------------------------------- адаптивно ---- */
+@media (max-width: 1500px) and (min-width: 1101px) {      /* ноутбук: меню — лише значки, більше місця розділу */
+  :root { --nav-w: 64px; }
+  .nav { padding: 12px 8px; }
+  .nav a { justify-content: center; padding: 10px 0; position: relative; }
+  .nav a > span:not(.ico):not(.badge), .nav .foot { display: none; }
+  .nav .badge { position: absolute; top: 0; right: 0; font-size: 10px; padding: 0 4px; }
+}
+@media (max-width: 1100px) {
+  #menuBtn { display: inline-block; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .nav { position: fixed; left: 0; top: var(--top-h); z-index: 20; width: min(300px, 86vw); transform: translateX(-102%);
+    transition: transform .18s; box-shadow: 4px 0 20px rgba(20, 30, 50, .12); }
+  body.nav-open .nav { transform: none; }
+  .view { padding: 14px 14px 80px; }
+}
+@media (max-width: 640px) {
+  body { font-size: 15.5px; }
+  .brand span { display: none; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .btn { padding: 9px 14px; }
+  .card { padding: 12px; }
+  h1 { font-size: 19px; }
+}
+.icon-btn:disabled { opacity: .3; cursor: default; background: transparent; }

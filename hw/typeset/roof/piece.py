@@ -71,12 +71,16 @@ class LinePiece:
 
 
 def axis_window(shape: tuple, entry: tuple, axis: tuple, u0: float, u1: float, fade_in: float,
-                fade_out: float) -> np.ndarray:
+                fade_out: float, curves: tuple = ("smooth", "smooth")) -> np.ndarray:
     """Маска px кропу (тільки читання): 0 поза [u0, u1] уздовж осі, плавне наростання fade_in від u0 і
-    згасання fade_out до u1 (smoothstep). Кешується."""
+    згасання fade_out до u1. curves — форма на початку / в кінці: smooth (smoothstep) або power
+    (sin: рівнопотужний перехід — sin² + cos² = 1, два шматки внахлест не дають провалу темності). Кешується."""
     r = lambda v: round(float(v), 2)
+    bad = set(curves) - set(CURVES)
+    if bad:
+        raise ValueError(f"форма згасання {sorted(bad)} (є: {', '.join(CURVES)})")
     return _window(tuple(shape), (r(entry[0]), r(entry[1])), (round(axis[0], 5), round(axis[1], 5)),
-                   r(u0), r(u1), r(fade_in), r(fade_out))
+                   r(u0), r(u1), r(fade_in), r(fade_out), tuple(curves))
 
 
 def _smooth(t):
@@ -84,13 +88,21 @@ def _smooth(t):
     return t * t * (3 - 2 * t)
 
 
+def _power(t):
+    return np.sin(0.5 * np.pi * np.clip(t, 0.0, 1.0))
+
+
+CURVES = {"smooth": _smooth, "power": _power}
+
+
 @lru_cache(maxsize=512)
-def _window(shape, entry, axis, u0, u1, fade_in, fade_out) -> np.ndarray:
+def _window(shape, entry, axis, u0, u1, fade_in, fade_out, curves=("smooth", "smooth")) -> np.ndarray:
     H, W = shape
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     u = (xx - entry[0]) * axis[0] + (yy - entry[1]) * axis[1]     # центри пікселів — цілі координати
-    a = _smooth((u - u0) / fade_in) if fade_in > 0 else (u >= u0).astype(np.float32)
-    b = _smooth((u1 - u) / fade_out) if fade_out > 0 else (u <= u1).astype(np.float32)
+    fa, fb = CURVES[curves[0]], CURVES[curves[1]]
+    a = fa((u - u0) / fade_in) if fade_in > 0 else (u >= u0).astype(np.float32)
+    b = fb((u1 - u) / fade_out) if fade_out > 0 else (u <= u1).astype(np.float32)
     w = (a * b).astype(np.float32)
     w.setflags(write=False)
     return w

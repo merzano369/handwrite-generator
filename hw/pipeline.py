@@ -6,7 +6,9 @@ import os
 
 from PIL import Image
 
-from .background.geom import FlatGeom, PageGeom
+from .background.geom import FlatGeom
+from .background.pages import BackgroundSet
+from .background.profile import ProfileStore
 from .core import config as C
 from .core.rng import Rng
 from .glyph_render import raw as GR
@@ -15,12 +17,13 @@ from .joins import anchors as JA
 from .joins import joiner as JN
 from .joins.stroke import JoinStroke
 from .layout import simple as LS
+from .photo import blur as PB
 from .render import page as RP
 from .spacing import spacer as SP
 from .typeset import typesetter as TS
 
 PATHS_DEFAULTS = {
-    "backgrounds": {"odd": "inputs/backgrounds/page_odd.json", "even": "inputs/backgrounds/page_even.json"},
+    "backgrounds": BackgroundSet.DEFAULTS,
 }
 
 
@@ -70,6 +73,7 @@ class Setup:
             "ink": C.load("ink", RP.DEFAULTS, cd),
             "joins": C.load("joins", JN.DEFAULTS, cd),
             "typeset": C.load("typeset", TS.DEFAULTS, cd),
+            "blur": C.load("blur", PB.DEFAULTS, cd),
         }
         apply_sets(self.cfg, sets)
         self.rng = Rng(seed)
@@ -96,6 +100,9 @@ class Setup:
             self.typeset = TypesetRender(StrokeRenderer(self.cfg["typeset"]["strokes"], self.lib, float(gr["density_gamma"]),
                                                         float(gr["resolution"]["edge_px"])), self.rng)
         self.typesetter = self.make_typesetter(self.picker, self.spacer)
+        # профіль кожного фону (будується автоматично): частини приносять модулі, що міряють фото фону
+        self.profiles = ProfileStore([p for p in (PB.profile_part(self.cfg["blur"]),) if p is not None])
+        self.blur = PB.make(self.cfg["blur"], self.profiles)  # ⑦ розмиття чорнила як у фото фону (None — вимкнено)
 
     def make_typesetter(self, picker, spacer, key: str = "typeset"):
         """⑥ Typesetter для заданих picker/spacer (None — формули розгортаються в рядок, як на етапі 1)."""
@@ -105,8 +112,37 @@ class Setup:
         ts.thickness = self.cfg["glyph_render"]["thickness"]
         return ts
 
-    def geoms(self):
-        return {k: PageGeom(C.abspath(v)) for k, v in self.cfg["paths"]["backgrounds"].items()}
+    def geoms(self) -> BackgroundSet:
+        """Фони сторінок по черзі (розділ backgrounds у config/paths.yaml)."""
+        return BackgroundSet.from_cfg(self.cfg["paths"]["backgrounds"])
+
+    def make_checker(self):
+        """⑥ 6.2a Перевірка зіткнень чорнила між рядками й меж сторінки (None — вимкнено: layout.collide.enabled)."""
+        cc = self.cfg["layout"]["collide"]
+        if not cc["enabled"]:
+            return None
+        from .layout.collide import InkChecker
+        return InkChecker(cc, self.lib, self.spacer.profiles, self.cfg["layout"]["text_scale"], self.joins)
+
+    def make_pager(self):
+        """⑥ 6.2b Правила розриву задач між сторінками (None — вимкнено: layout.pages.enabled)."""
+        pc = self.cfg["layout"]["pages"]
+        if not pc["enabled"]:
+            return None
+        from .layout.pager import TaskPager
+        return TaskPager(pc)
+
+    def make_wrapper(self):
+        """⑥ 6.2c Перенос довгих формул (None — вимкнено: layout.wrap.enabled; тоді лише після = ≈ + − ⇒)."""
+        wc = self.cfg["layout"]["wrap"]
+        if not wc["enabled"]:
+            return None
+        from .layout.wrap import FormulaWrapper
+        return FormulaWrapper(wc)
+
+    def compose(self, files: list[str]):
+        return LS.compose(files, self.picker, self.spacer, self.cfg["layout"], self.geoms(), self.lib.bank_words(),
+                          self.joiner, self.typesetter, self.make_checker(), self.make_pager(), self.make_wrapper())
 
 
 def collect(src: list[str]) -> list[str]:
@@ -122,13 +158,13 @@ def render(src: list[str], out_dir: str, seed: int = 42, config_dir: str | None 
     files = collect(src)
     if not files:
         raise SystemExit("немає файлів розмітки")
-    L = LS.compose(files, S.picker, S.spacer, S.cfg["layout"], S.geoms(), S.lib.bank_words(), S.joiner, S.typesetter)
+    L = S.compose(files)
     os.makedirs(out_dir, exist_ok=True)
     for old in glob.glob(os.path.join(out_dir, "page_*.jpg")):
         os.remove(old)
     paths = []
     for p in L.pages:
-        img = RP.render_page(p, S.raster, S.cfg["layout"]["text_scale"], S.cfg["ink"], S.joins, S.typeset)
+        img = RP.render_page(p, S.raster, S.cfg["layout"]["text_scale"], S.cfg["ink"], S.joins, S.typeset, S.blur)
         path = os.path.join(out_dir, f"page_{p.number:02d}.jpg")
         Image.fromarray(img).save(path, quality=S.cfg["ink"]["jpeg_quality"], subsampling=0)
         paths.append(path)
@@ -140,6 +176,21 @@ def render(src: list[str], out_dir: str, seed: int = 42, config_dir: str | None 
     if S.picker.missing:
         print("  немає гліфів для:", " ".join(sorted(S.picker.missing)))
     return paths
+
+
+def check(src: list[str], seed: int = 42, config_dir: str | None = None, sets: list[str] | None = None):
+    """⑥ 6.2a Верстка як у render + незалежна перевірка справжнім рендером (layout/audit.py)."""
+    from .layout.audit import audit, format_report
+    S = Setup(seed, config_dir, sets)
+    files = collect(src)
+    if not files:
+        raise SystemExit("немає файлів розмітки")
+    L = S.compose(files)
+    reps = audit(L, S)
+    print(format_report(reps))
+    for w in sorted(set(L.warnings)):
+        print("  увага:", w)
+    return reps
 
 
 def lines_image(S: "Setup", lines: list[str], picker=None, joiner=None, seed_key: str = "lines",
@@ -206,7 +257,8 @@ def preview(text: str, out: str, seed: int = 42, config_dir: str | None = None, 
     L = LS.Layout(S.picker, S.spacer, lay, geoms, S.lib.bank_words(), S.joiner, S.typesetter)
     L.add_task([text], first=True)
     page = L.pages[0]
-    img = RP.render_page(page, S.raster, lay["text_scale"], S.cfg["ink"], S.joins, S.typeset)
+    img = RP.render_page(page, S.raster, lay["text_scale"], S.cfg["ink"], S.joins, S.typeset,
+                         S.blur if on_background else None)
     if not on_background:
         import numpy as np
         xs = [pl.x for pl in page.placed] or [0]

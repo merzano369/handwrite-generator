@@ -24,6 +24,7 @@ class GlyphItem:
     sy: float = 1.0                # масштаб по y (≠ sx — розтягнута дужка)
     edge_px: float | None = None   # своя ширина краю (роздільна здатність) для цього гліфа; None — загальна
     role: str = ""                 # для налагодження/тестів: num, den, sup, sub, radical, fence…
+    texture: object = None         # grain.Texture — своя текстура (⑥ знак «√»); None — авто
 
     def moved(self, dx: float, dy: float) -> "GlyphItem":
         return replace(self, x=self.x + dx, y=self.y + dy)
@@ -46,7 +47,7 @@ class StrokeItem:
     pts: tuple                     # ((x, y), …) — кроки, y вгору
     width: float                   # товщина (кроки)
     density: float = 0.9           # щільність чорнила (альфа до кривої щільності)
-    kind: str = "line"             # frac, table, box, sqrt (дах без ліній у бібліотеці) …
+    kind: str = "line"             # frac, box, sqrt (дах без ліній у бібліотеці) …
     edge_px: float | None = None
 
     def moved(self, dx: float, dy: float) -> "StrokeItem":
@@ -75,6 +76,9 @@ class SegmentItem:
     density: float = 1.0
     edge_px: float | None = None
     kind: str = "roof"
+    texture: object = None         # grain.Texture — своя текстура (⑥ дах трохи гладший); None — як скан
+    curves: tuple = ("smooth", "smooth")   # форма згасання на початку / в кінці: smooth (smoothstep) | power
+                                           #   (рівнопотужний перехід — два шматки внахлест без провалу)
 
     def moved(self, dx: float, dy: float) -> "SegmentItem":
         return replace(self, x=self.x + dx, y=self.y + dy, pts=tuple((x + dx, y + dy) for x, y in self.pts))

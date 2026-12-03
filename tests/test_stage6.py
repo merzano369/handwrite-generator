@@ -272,7 +272,7 @@ def test_sqrt_roof(S):
     bx1 = extent(Box(items=[i for i in c.glyphs() if i.role != "radical"]), ts.profiles)[1]   # вираз зі степенями
     end = segs[-1].pts[-1][0]
     assert end == pytest.approx(bx1 + rc["overhang"], abs=0.02)                   # за виразом
-    assert ts.cfg["sqrt"]["stretch"][0] - 1e-9 <= rad.sx / rad.sy <= ts.cfg["sqrt"]["stretch"][1] + 1e-9
+    assert rad.sx == pytest.approx(rad.sy)                                         # size: natural — без сплющування
 
 
 def test_sqrt_roof_over_scripts_option(S):
@@ -292,7 +292,8 @@ def test_tall_parentheses_around_fraction(S):
     ts = ts_with(S)
     c = compound(ts, r"\varphi(\frac{1-1,06}{\sigma})", "delim").box
     fences = c.glyphs("fence")
-    assert {f.rec.key for f in fences} == {"(@2", ")@2"}
+    # дужки росли під дріб: ступінь драбини (size: natural) — однорядкова «(», розтягнута (дріб нижчий за «(@2»)
+    assert {f.rec.key for f in fences} == {"(", ")"} and all("~vs" in f.rec.id for f in fences)
     _, _, cy0, cy1 = extent(type(c)(items=[i for i in c.items if getattr(i, "role", "") != "fence"]), ts.profiles)
     for f in fences:
         fe = sub_extent(ts, type(c)(items=[f]), "fence")
@@ -346,7 +347,49 @@ def test_cases_rows_do_not_overlap(S):
 def test_bracket_closed_both_sides(S):
     ts = ts_with(S)
     c = compound(ts, r"\bracket{x=c\sin t, & dx=c\cos t\\ x=0}", "bracket").box
-    assert sorted(f.rec.key for f in c.glyphs("fence")) == ["[@2", "]@2"]
+    # квадратна дужка з обох боків (ступінь драбини — за висотою рядків: тут «[», розтягнута на 2 рядки)
+    fences = c.glyphs("fence")
+    assert sorted(f.rec.key for f in fences) == ["[", "]"] and all("~vs" in f.rec.id for f in fences)
+
+
+# ------------------------------------------------------------ без таблиць ----
+
+ROWTABLE = r"\rowtable{X|0|1}{P|0,4|0,6}"
+
+
+def test_rowtable_rejected_by_both_parsers():
+    """Таблиць немає: \\rowtable — помилка розмітки з підказкою, а не мовчазний пропуск."""
+    from hw.markup.inline import MarkupError
+    from hw.markup.mathtree import ParseError
+    with pytest.raises(ParseError, match="таблиці не підтримуються"):
+        parse_math(ROWTABLE)
+    with pytest.raises(MarkupError, match="таблиці не підтримуються"):
+        parse_line(f"${ROWTABLE}$", [])
+
+
+def test_typesetter_has_no_table(S):
+    ts = ts_with(S)
+    assert "table" not in ts.builders
+    assert "table" not in S.cfg["typeset"] and "table" not in S.cfg["typeset"]["strokes"]["styles"]
+    with pytest.raises(Exception, match="таблиці не підтримуються"):
+        ts.atoms(ROWTABLE)
+
+
+def test_solutions_and_examples_without_tables():
+    """Розв'язки й приклади розмітки не містять таблиць; ряд розподілу — рядками «X: …», «P: …»."""
+    files = glob.glob(os.path.join(ROOT, "solutions", "*.txt")) + glob.glob(os.path.join(ROOT, "examples", "*.txt"))
+    assert files
+    bad = [f for f in files if "rowtable" in open(f, encoding="utf-8").read()]
+    assert bad == []
+
+
+def test_distribution_row_as_lines(S):
+    """Ряд розподілу без таблиці верстається звичайним рядком: без ліній, без складених конструкцій."""
+    ts = ts_with(S)
+    for src in (r"X:\ 0;\ 1;\ 2;\ 3", r"P:\ 0,028;\ 0,306;\ 0,504;\ 0,162"):
+        atoms = ts.atoms(src)
+        assert atoms and not any(isinstance(a, Compound) for a in atoms)
+    assert ts.missing == set()
 
 
 # ------------------------------------------------------------ верстка ----
@@ -556,15 +599,19 @@ def test_handline_flick_within_angle():
 def test_stroke_styles_per_kind(S):
     """Кожен вид лінії має свій стиль; дах кореня — не HandLine, а ваші лінії як є (sqrt_roof)."""
     st = S.cfg["typeset"]["strokes"]["styles"]
-    assert set(st) >= {"frac", "table", "box"} and "sqrt" not in st
+    assert set(st) >= {"frac", "box"} and "sqrt" not in st and "table" not in st
     assert st["frac"]["end_len"] > 0
     assert set(S.typeset.strokes.styles) == set(st)
 
 
 def test_sqrt_roof_thin_like_strokes(S):
-    """Дах кореня — товщиною як штрих гліфа рядка (компенсація ② з масштабом рядка), а не як розтягнутий знак."""
-    ts = S.make_typesetter(S.picker, S.spacer, "t-roof")
+    """Дах кореня — товщиною як штрих гліфа рядка (компенсація ② з масштабом рядка), а не як розтягнутий знак
+    (size: fixed — знак масштабується); у size: natural і знак, і дах — у масштабі рядка."""
+    ts = ts_with(S, sqrt__size="fixed")
     c = compound(ts, r"\sqrt{D(X)}", "sqrt").box
     rad = c.glyphs("radical")[0]
     for sg in roof_parts(c)[0]:
         assert sg.scale == 1.0 < rad.sy                                         # не масштаб розтягнутого знака
+    c = compound(S.make_typesetter(S.picker, S.spacer, "t-roof"), r"\sqrt{D(X)}", "sqrt").box
+    rad = c.glyphs("radical")[0]
+    assert all(sg.scale == 1.0 for sg in roof_parts(c)[0]) and rad.sx == rad.sy == 1.0

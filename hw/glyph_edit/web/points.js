@@ -19,8 +19,9 @@
   const points = () => { const r = roles(); return r ? POINTS.filter((Pt) => Pt.f in r) : POINTS; };
   const label = (Pt) => { const r = roles(); return r ? r[Pt.f].split(":")[0].split("(")[0].trim() : Pt.name; };
   function img(gid) {
-    if (!imgs[gid]) { imgs[gid] = new Image(); imgs[gid].onload = () => P.render(); imgs[gid].src = `/api/img/${gid}.png`; }
-    return imgs[gid];
+    const k = gid + "@" + Ed.imgVer;
+    if (!imgs[k]) { imgs[k] = new Image(); imgs[k].onload = () => P.render(); imgs[k].src = `/api/img/${gid}.png?v=${Ed.imgVer}`; }
+    return imgs[k];
   }
   // точка з урахуванням чернетки: undefined у шарі — авто; "none" — немає; [x,y] або {x,y,dir}
   function point(f) {
@@ -78,6 +79,11 @@
     const box = $("pointsPanel"); box.innerHTML = "";
     const c = card();
     if (!c) { box.textContent = "Виберіть гліф."; return; }
+    if (Ed.cropPending(c.id)) {
+      box.insertAdjacentHTML("beforeend", `<p class="hint warn">Для цього гліфа є незбережена рамка (вкладка «Обрізання»).
+        Збережіть її — тоді точки покажуться під нову рамку (ручні точки зсунуться самі, на тому ж місці штриха).</p>`);
+      return;
+    }
     if (Ed.sel.length > 1) box.insertAdjacentHTML("beforeend", `<p class="hint">Вибрано кілька гліфів: точки редагуються для гліфа у фокусі (${c.id}).</p>`);
     const R = roles();
     if (R) {
@@ -137,7 +143,7 @@
   }
   function pos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
   cv.addEventListener("mousedown", (e) => {
-    if (!card()) return;
+    if (!card() || Ed.cropPending(card().id)) return;
     const [cx, cy] = pos(e), h = hit(cx, cy);
     Ed.snapshot();
     if (h) { drag = h; active = h.f; }

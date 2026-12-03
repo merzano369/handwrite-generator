@@ -1,4 +1,4 @@
-"""Рендер сторінки етапу 1: гліфи на фоні, чорнило multiply. Без імітації руки, розмиття, зерна.
+"""Рендер сторінки: гліфи на фоні, чорнило multiply; ⑦ розмиття чорнила як у фото фону (blur, необов'язково).
 
 Колір: кожен піксель фону × (1 − A·(1 − T)), де A — альфа чорнила, T — пропускання чорнила
 (виміряне на фото зразків). Так зберігаються світло й текстура паперу фону.
@@ -71,10 +71,14 @@ def ink_layer(page: Page, raster: GlyphRasterizer, text_scale: float, shape, joi
     return A
 
 
-def render_page(page: Page, raster: GlyphRasterizer, text_scale: float, ink: dict, joins=None, typeset=None) -> np.ndarray:
-    """joins — об'єкт з .cfg, .stroke (JoinStroke), .rng (Rng); None — без з'єднань."""
+def render_page(page: Page, raster: GlyphRasterizer, text_scale: float, ink: dict, joins=None, typeset=None,
+                blur=None) -> np.ndarray:
+    """joins — об'єкт з .cfg, .stroke (JoinStroke), .rng (Rng); None — без з'єднань.
+    blur — ⑦ InkBlur (hw/photo/blur): розмиває альфу чорнила до множення на фон; None — без розмиття."""
     bg = page.geom.image().astype(np.float32)
     A = ink_layer(page, raster, text_scale, bg.shape[:2], joins, typeset)
+    if blur is not None:
+        A = blur.apply(A, page.geom)
     T = np.array(ink["transmittance"], np.float32)
     out = bg * (1.0 - A[..., None] * (1.0 - T[None, None, :]))
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)

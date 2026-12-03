@@ -17,6 +17,7 @@ $D(X)=M(X^2)-(M(X))^2$, $e^{-x}$, $\frac{\frac{1}{2}}{1+\frac{x}{3}}\ne0$
 $\sigma(X)=\sqrt{D(X)}=\sqrt{\frac{c^2}{2}}=\frac{c}{\sqrt{2}}\approx0,707c$, $x\in(-c;c)$, $\sum p_i=1$
 $F(x)=\frac{1}{\pi}\arcsin\frac{x}{c}+\frac{1}{2}$, $\ln 2\approx0,693$, $x\ge0$, тобто $x_p$, $\text{де } x>0$
 $M(X^2)=\frac{1}{\pi}\int_{-c}^{c}\frac{x^2dx}{\sqrt{c^2-x^2}}=\bracket{x=c\sin t, & dx=c\cos t\,dt\\ \sqrt{c^2-x^2}=c\cos t\\ x=-c\Rightarrow t=-\frac{\pi}{2}, & x=c\Rightarrow t=\frac{\pi}{2}}=$
-$\rowtable{X|0|1|2|3}{P|0,028|0,306|0,504|0,162}$
+$X:\ 0;\ 1;\ 2;\ 3$
+$P:\ 0,028;\ 0,306;\ 0,504;\ 0,162$
 17. @center $f(x)=\begin{cases}0, & x<0\\ \frac{1}{2}\sin x, & 0\le x\le\pi\\ 0, & x>\pi\end{cases}$ @rightlow Знайти: $F(x), M(X), D(X), \sigma(X)$.
 відповідає $(55;+\infty)$; того, що похибка не перевищує 4 мВ

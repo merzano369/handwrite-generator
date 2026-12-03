@@ -1,3 +1,7 @@
 backgrounds:
-  odd: inputs/backgrounds/page_odd.json     # непарні сторінки
-  even: inputs/backgrounds/page_even.json   # парні
+  # Фони сторінок. Сторінки чергують бік пружини: непарні — фото з пружиною ліворуч, парні — праворуч;
+  # у кожному боці фото йдуть по черзі за іменем файлу (номером фото), по колу. Бік пружини — з <фон>.json
+  # (python -m hw backgrounds analyze будує .json і маску _zone.png для нових фото).
+  dir: inputs/backgrounds
+  files: auto        # auto — усі фони каталогу; або список, напр. [IMG_0671, IMG_0672, page_odd]
+  start: 0           # з якого за порядком фону кожного боку почати (1 — з другого і т.д.)

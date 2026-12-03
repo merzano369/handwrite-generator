@@ -44,8 +44,9 @@ def test_update_nested_section_changes_only_its_keys(tmp_path):
     assert d["strokes"]["styles"]["frac"]["wave_amp"] == 0.011
     assert d["strokes"]["styles"]["frac"]["wave_len"] == [0.4, 0.9]
     # сусідні стилі з тими самими ключами, решта розділу strokes і інші розділи — без змін
-    assert d["strokes"]["styles"]["table"] == src["strokes"]["styles"]["table"]
-    assert d["strokes"]["styles"]["box"] == src["strokes"]["styles"]["box"]
+    others = [k for k in src["strokes"]["styles"] if k != "frac"]
+    assert others                                                               # є сусідні стилі (box …)
+    assert all(d["strokes"]["styles"][k] == src["strokes"]["styles"][k] for k in others)
     assert {k: v for k, v in d["strokes"].items() if k != "styles"} == \
         {k: v for k, v in src["strokes"].items() if k != "styles"}
     assert d["frac"] == src["frac"]
@@ -184,7 +185,7 @@ def test_save_frac_params_nested_and_top(ed):
     assert y["strokes"]["styles"]["frac"]["wave_amp"] == 0.004
     assert y["strokes"]["styles"]["frac"]["flick_deg"] == [-3.0, 8.0]
     assert y["frac"]["bar_width"] == 0.05 and y["frac"]["num_scale"] == 0.9
-    assert y["strokes"]["styles"]["table"] == yaml.safe_load(open(TYPESET, encoding="utf-8"))["strokes"]["styles"]["table"]
+    assert y["strokes"]["styles"]["box"] == yaml.safe_load(open(TYPESET, encoding="utf-8"))["strokes"]["styles"]["box"]
     live = ed.S.cfg["typeset"]
     assert live["strokes"]["styles"]["frac"]["wave_amp"] == 0.004 and live["frac"]["bar_width"] == 0.05
     assert open(TYPESET, encoding="utf-8").read() == real_before                 # справжній config/ не чіпали

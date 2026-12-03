@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 
 import cv2
 import numpy as np
@@ -33,6 +34,27 @@ DEFAULTS = {
 }
 
 
+@dataclass(frozen=True)
+class Texture:
+    """Своя текстура елемента (⑥ дах кореня, знак «√»), поверх автоматики FineGrain:
+    smooth — частка згладжування зерна скану до масштабу (0 — як є, 1 — повністю); None — за збільшенням (авто);
+    noise  — множник сили нового дрібного зерна (1 — як у збільшених гліфів)."""
+    smooth: float | None = None
+    noise: float = 1.0
+
+    @classmethod
+    def from_cfg(cls, cfg: dict | None, where: str = "texture") -> "Texture | None":
+        if not cfg:
+            return None
+        sm, nz = cfg.get("smooth"), float(cfg.get("noise", 1.0))
+        if sm is not None and not 0.0 <= float(sm) <= 1.0:
+            raise ValueError(f"{where}.smooth — від 0 до 1 (або null — авто)")
+        if nz < 0:
+            raise ValueError(f"{where}.noise — не менше 0")
+        t = cls(None if sm is None else round(float(sm), 1), nz)
+        return None if t == cls() else t
+
+
 class FineGrain:
     def __init__(self, cfg: dict):
         self.cfg = dict(DEFAULTS, **(cfg or {}))
@@ -43,11 +65,12 @@ class FineGrain:
     # -------------------------------------------------------------- скільки ----
     @staticmethod
     def stretch_of(rec, lib) -> float:
-        """Розтягнення віртуального гліфа по висоті (1 — звичайний гліф)."""
+        """Розтягнення віртуального гліфа: більше з розтягнення по висоті й найбільшого місцевого розтягнення
+        рядків (прямі ділянки тягнуться сильніше за гліф загалом). 1 — звичайний гліф."""
         o = getattr(rec, "origin", None)
         if not o or o == rec.id or o not in lib.base:
             return 1.0
-        return max(1.0, rec.h_px / max(lib.base[o].h_px, 1))
+        return max(1.0, rec.h_px / max(lib.base[o].h_px, 1), float(getattr(rec, "stretch_peak", 1.0)))
 
     def weight(self, enlarge: float) -> float:
         """Частка обробки 0..1 за збільшенням (округлено до 0,1 — для кешу)."""
@@ -58,24 +81,25 @@ class FineGrain:
         return round(float(np.clip(w, 0.0, 1.0)), 1)
 
     # ------------------------------------------------------- до масштабу ----
-    def base(self, a: np.ndarray) -> np.ndarray:
-        """Штрих без зерна скану: усередині — середнє лише по пікселях штриха; м'який край — легко згладжений."""
+    def base(self, a: np.ndarray, edge: bool = True) -> np.ndarray:
+        """Штрих без зерна скану: усередині — середнє лише по пікселях штриха; м'який край — легко згладжений
+        (edge=False — край як є: гліф уже згладжений раніше, напр. розтягнутий stretch.py)."""
         m = a >= self.cfg["threshold"]
         mf = m.astype(np.float32)
         sg = float(self.cfg["smooth_sigma"])
         local = cv2.GaussianBlur(a * mf, (0, 0), sg) / np.maximum(cv2.GaussianBlur(mf, (0, 0), sg), 1e-6)
         es = float(self.cfg["edge_sigma"])
-        edge = cv2.GaussianBlur(a, (0, 0), es) if es > 0 else a
+        edge = cv2.GaussianBlur(a, (0, 0), es) if es > 0 and edge else a
         return np.where(m, local, edge).astype(np.float32)
 
-    def smooth(self, key: str, a: np.ndarray, w: float) -> np.ndarray:
-        """Альфа для масштабування: a + w·(base − a). Кеш за (ключ, w)."""
+    def smooth(self, key: str, a: np.ndarray, w: float, edge: bool = True) -> np.ndarray:
+        """Альфа для масштабування: a + w·(base − a). Кеш за (ключ, w, edge)."""
         if w <= 0:
             return a
-        ck = (key, w, a.shape)
+        ck = (key, w, a.shape, edge)
         r = self._cache.get(ck)
         if r is None:
-            r = (a + w * (self.base(a.astype(np.float32)) - a)).astype(np.float32)
+            r = (a + w * (self.base(a.astype(np.float32), edge) - a)).astype(np.float32)
             if len(self._cache) > 2000:
                 self._cache.clear()
             self._cache[ck] = r
@@ -92,9 +116,9 @@ class FineGrain:
         sd = float(n.std())
         return n / sd if sd > 1e-6 else n
 
-    def overlay(self, patch: np.ndarray, w: float, seed: int) -> np.ndarray:
-        """Нове зерно на альфі сторінки (множенням: нуль лишається нулем)."""
-        s = self.cfg["strength"] * w
+    def overlay(self, patch: np.ndarray, w: float, seed: int, noise: float = 1.0) -> np.ndarray:
+        """Нове зерно на альфі сторінки (множенням: нуль лишається нулем). noise — множник сили (Texture)."""
+        s = self.cfg["strength"] * w * noise
         if s <= 0 or patch.size == 0:
             return patch
         edge = np.clip(patch / max(self.cfg["edge_fade"], 1e-6), 0.0, 1.0)      # м'який край — слабше (без «солі»)

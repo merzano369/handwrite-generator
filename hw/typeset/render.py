@@ -39,7 +39,7 @@ def to_page(geom, line: int, x0_px: float, st: float, bx: float, by: float):
 
 class StrokeRenderer:
     """Штрихи формул рукою: смуги з довгих ліній бібліотеки (config/typeset.yaml → strokes); форма, тиск,
-    початок і плавне закінчення — HandLine зі стилем свого виду (strokes.styles: frac, table, box)."""
+    початок і плавне закінчення — HandLine зі стилем свого виду (strokes.styles: frac, box)."""
 
     def __init__(self, cfg: dict, lib, gamma: float, edge_px: float):
         self.styles = {k: HandLine(v) for k, v in cfg["styles"].items()}
@@ -95,9 +95,10 @@ def segment_matrix(it: SegmentItem, geom, line: int, x0_px: float, st: float) ->
 
 def draw_segment(A, it: SegmentItem, geom, line: int, x0_px: float, st: float, raster):
     from .roof import axis_window
-    W = axis_window(raster.lib.alpha(it.rec).shape, it.entry, it.axis, it.u0, it.u1, it.fade_in, it.fade_out)
+    W = axis_window(raster.lib.alpha(it.rec).shape, it.entry, it.axis, it.u0, it.u1, it.fade_in, it.fade_out,
+                    it.curves)
     raster.draw(A, it.rec, segment_matrix(it, geom, line, x0_px, st), darkness=it.density, edge_px=it.edge_px,
-                thick_k=it.scale, weight=W)
+                thick_k=it.scale, weight=W, texture=it.texture)
 
 
 def draw_compound(A, comp, geom, line: int, x0_px: float, text_scale: float, raster, strokes: StrokeRenderer | None,
@@ -109,7 +110,8 @@ def draw_compound(A, comp, geom, line: int, x0_px: float, text_scale: float, ras
             k = st / it.rec.step_px
             raster.draw(A, it.rec, glyph_matrix_xy(it.rec, X, Y, k * it.sx, k * it.sy, th), edge_px=it.edge_px,
                         thick_k=thick_k(it.sx, it.sy),                   # товщина штриха — як у гліфа рядка
-                        enlarge=max(it.sx, it.sy))                       # зерно збільшених — дрібне (grain.py)
+                        enlarge=max(it.sx, it.sy),                       # зерно збільшених — дрібне (grain.py)
+                        texture=it.texture)                              # своя текстура (⑥ знак «√»)
         elif isinstance(it, SegmentItem):
             draw_segment(A, it, geom, line, x0_px, st, raster)
         elif isinstance(it, StrokeItem) and strokes is not None:

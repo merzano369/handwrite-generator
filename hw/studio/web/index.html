@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Студія почерку</title>
+<link rel="stylesheet" href="/studio/theme.css">
+</head>
+<body>
+<header class="top">
+  <button id="menuBtn" class="icon-btn" aria-label="Меню" title="Меню">☰</button>
+  <a class="brand" href="#">✒ <span>Студія почерку</span></a>
+  <span class="grow"></span>
+  <button id="jobBtn" class="job-pill" hidden title="Показати журнал команди"></button>
+</header>
+<div class="shell">
+  <nav id="nav" class="nav" aria-label="Розділи"></nav>
+  <div id="scrim" class="scrim" hidden></div>
+  <main id="view" class="view"></main>
+</div>
+<aside id="jobDock" class="dock" hidden>
+  <div class="dock-head">
+    <b id="jobTitle">Команда</b>
+    <span id="jobState" class="tag"></span>
+    <span class="grow"></span>
+    <button id="jobStop" class="btn small danger" hidden>Зупинити</button>
+    <button id="jobClose" class="icon-btn" aria-label="Сховати">✕</button>
+  </div>
+  <pre id="jobLog" class="log"></pre>
+</aside>
+<div id="toast" class="toast" hidden></div>
+<script src="/studio/shell.js"></script>
+</body>
+</html>

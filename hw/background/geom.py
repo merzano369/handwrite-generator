@@ -47,13 +47,26 @@ class PageGeom:
     def image(self) -> np.ndarray:
         return np.asarray(ImageOps.exif_transpose(Image.open(self.image_path)).convert("RGB"))
 
+    def zone(self) -> np.ndarray | None:
+        """Робоча зона (H×W bool): де можна писати — аркуш без поля, смуги спіралі й дірок (маска аналізатора
+        фонів, info["zone_png"]). None — маски немає."""
+        if not hasattr(self, "_zone"):
+            name = self.info.get("zone_png")
+            path = os.path.join(os.path.dirname(self.image_path), name) if name else None
+            self._zone = (np.asarray(Image.open(path).convert("L")) > 127) if path and os.path.exists(path) else None
+            if self._zone is not None and self._zone.shape != (self.H, self.W):
+                raise ValueError(f"маска зони {path}: {self._zone.shape} ≠ розмір фону {(self.H, self.W)}")
+        return self._zone
+
 
 class FlatGeom:
     """Рівні горизонтальні лінії з постійним кроком на білому тлі — для тестів і прев'ю."""
 
-    def __init__(self, W: int, H: int, step: float, top: float, n: int, x0: float = 0.0, x1: float | None = None):
+    def __init__(self, W: int, H: int, step: float, top: float, n: int, x0: float = 0.0, x1: float | None = None,
+                 zone_y: tuple[float, float] | None = None):
         self.W, self.H, self._step, self.top, self.n = W, H, float(step), float(top), n
         self.x0, self.x1 = x0, (W if x1 is None else x1)
+        self.zone_y = zone_y          # робоча зона по висоті (px; від, до); None — без перевірки зони
 
     def y(self, i, x):
         return self.top + i * self._step
@@ -72,3 +85,10 @@ class FlatGeom:
 
     def image(self):
         return np.full((self.H, self.W, 3), 255, np.uint8)
+
+    def zone(self):
+        if self.zone_y is None:
+            return None
+        z = np.zeros((self.H, self.W), bool)
+        z[max(0, int(self.zone_y[0])):int(self.zone_y[1]), int(self.x0):int(self.x1)] = True
+        return z

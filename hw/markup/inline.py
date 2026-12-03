@@ -13,6 +13,8 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from .mathtree import REMOVED
+
 DIR_RE = re.compile(r"@(center|rightlow|right|at\(([0-9.]+)\))")
 
 SYMBOLS = {
@@ -45,6 +47,8 @@ class Piece:
     edge_px: float | None = None   # ⑥ своя роздільна здатність (ширина краю, px) — напр. для індексів
     attach: float | None = None    # ⑥ перший гліф степеня/індексу: проміжок до попереднього гліфа — рівно стільки
                                    #   між СПРАВЖНІМ чорнилом (кроки; без bearings і без таблиці відступів)
+    attach_overlap: float | None = None   # ⑥ разом з attach: наскільки гліф може зайти лівіше за чорнило основи
+                                          #   (кроки; None — без обмеження) — InkGeometry.box_gap(overlap)
 
 
 @dataclass
@@ -286,9 +290,8 @@ class _Math:
             return [P("[")] + args[0] + [P(","), Gap()] + args[1] + [P(";"), Gap()] + args[2] + [P(","), Gap()] + args[3] + [P("]")]
         if name == "bracket":
             return [P("[")] + self.group(s, dy) + [P("]")]
-        if name == "rowtable":
-            a, b = self.group(s, dy), self.group(s, dy)
-            return a + [P(";"), Gap()] + b
+        if name in REMOVED:
+            raise MarkupError(REMOVED[name])
         raise MarkupError(f"невідома команда \\{name}")
 
 

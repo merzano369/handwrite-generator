@@ -37,6 +37,14 @@ canvas { border: 1px solid #dde1e8; background: #fff; display: block; }
 #tiles canvas { width: 100%; cursor: pointer; }
 #tiles .t { font-size: 11px; color: #444; text-align: center; }
 .sw { display: inline-block; width: 14px; height: 3px; vertical-align: middle; }
+.sw.cauto { border-top: 2px dashed #888; height: 0; } .sw.ccrop { background: #d32f2f; } .sw.cboost { background: #f08c00; }
+.hint.warn { color: #b35c00; font-weight: 600; }
+#ccv { cursor: crosshair; }
+.crow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 3px 0; }
+.crow input[type=number] { width: 4.6em; padding: 2px 4px; font-size: 13px; }
+.crow input[type=range] { flex: 1; min-width: 120px; }
+.crow button { font-size: 12px; padding: 2px 7px; border: 1px solid #c5cad3; background: #f7f8fa; border-radius: 5px; cursor: pointer; }
+.crow button.on { background: #3b6fd8; color: #fff; border-color: #3b6fd8; }
 .sw.bl { background: #1a9a3a; } .sw.br { background: #d32f2f; } .sw.base { background: #3b6fd8; } .sw.top { background: #8e44ad; }
 .field .name .sw { margin-right: 5px; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; }
@@ -76,3 +84,29 @@ canvas { border: 1px solid #dde1e8; background: #fff; display: block; }
 .ptab .pimg img { display: block; }
 .ptab .pimg img.fit { max-width: 100%; }
 .ptab textarea { width: 100%; margin-top: 6px; font-size: 13px; padding: 5px; border: 1px solid #c5cad3; border-radius: 6px; }
+/* ⑧ адаптивна верстка: на вужчих екранах колонки звужуються й перебудовуються (логіка редактора та сама) */
+header { flex-wrap: wrap; row-gap: 6px; }
+canvas { max-width: 100%; height: auto; }
+.cell { min-width: 0; }
+@media (max-width: 1500px) {
+  main { grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) minmax(300px, 360px); }
+  #grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+  .field .row { flex-wrap: wrap; }
+  .field .name { min-width: 0; }
+}
+@media (max-width: 1100px) {
+  main { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); height: auto; min-height: calc(100vh - 46px); }
+  aside { max-height: calc(100vh - 66px); position: sticky; top: 10px; }
+  #right { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 6px; gap: 6px; }
+  aside { position: static; max-height: 46vh; }
+  h1 { font-size: 15px; }
+  .status { min-width: 0; flex-basis: 100%; }
+  .field .name { min-width: 0; }
+  .field .row { flex-wrap: wrap; }
+  .params .prow { grid-template-columns: minmax(0, 1fr) 2em; }
+  .params .prow .pin { grid-column: 1 / -1; grid-row: 2; }
+  .ptab .pimg { max-height: none; }
+}

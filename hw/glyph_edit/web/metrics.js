@@ -136,8 +136,9 @@
   let active = "bearing_l", drag = null, view = null;
 
   function img(gid) {
-    if (!imgs[gid]) { imgs[gid] = new Image(); imgs[gid].onload = () => M.render(); imgs[gid].src = `/api/img/${gid}.png?axis=0`; }
-    return imgs[gid];
+    const k = gid + "@" + Ed.imgVer;
+    if (!imgs[k]) { imgs[k] = new Image(); imgs[k].onload = () => M.render(); imgs[k].src = `/api/img/${gid}.png?axis=0&v=${Ed.imgVer}`; }
+    return imgs[k];
   }
   function adjust(F, d, snap = true) {
     if (!Ed.sel.length) return;

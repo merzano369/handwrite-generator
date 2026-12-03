@@ -2,9 +2,11 @@
 
 Перенесено зі старого hwgen/mathparse.py після перевірки на всіх формулах solutions/ (tests/test_stage6.py).
 
+Таблиць немає (\\rowtable — помилка REMOVED): ряд розподілу пишеться рядками «X: …», «P: …».
+
 Підтримується: \\frac, ^, _, \\int, \\sum, \\sqrt, \\left \\right, \\begin{cases}, \\parts,
 \\bracket (довільна квадратна дужка з рядками), \\Big|_{}^{}, \\boxed, \\text, \\sin \\cos \\arcsin \\ln …,
-\\rowtable (ряд розподілу), символьні команди (\\approx \\le \\infty \\pi \\sigma \\varphi …).
+символьні команди (\\approx \\le \\infty \\pi \\sigma \\varphi …).
 """
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ SPACES = {",": 0.08, ";": 0.14, ":": 0.11, "!": -0.05, "quad": 0.5, "qquad": 1.0
 
 @dataclass
 class Node:
-    kind: str                     # char|group|script|frac|sqrt|bigop|subst|delim|cases|bracket|boxed|text|func|space|table
+    kind: str                     # char|group|script|frac|sqrt|bigop|subst|delim|cases|bracket|boxed|text|func|space
     value: object = None          # символ / текст / ширина / назва
     children: list = field(default_factory=list)
     extra: dict = field(default_factory=dict)
@@ -54,6 +56,12 @@ def tokenize(s: str) -> list[tuple[str, str]]:
             out.append(("ch", m.group(3)))
         # пробіли в математиці ігноруються
     return out
+
+
+# прибрані команди → пояснення (спільне для обох парсерів: mathtree і inline)
+REMOVED = {
+    "rowtable": "\\rowtable: таблиці не підтримуються — ряд розподілу пиши рядками «X: 0; 1; …», «P: …»",
+}
 
 
 class ParseError(ValueError):
@@ -200,9 +208,8 @@ class Parser:
             rows = self._rows(stop_close="}")
             self.expect("ch", "}")
             return Node("bracket", "subst", extra=dict(rows=rows))
-        if v == "rowtable":
-            r1, r2 = self._raw_group(), self._raw_group()
-            return Node("table", extra=dict(rows=[[Parser(c).parse() for c in r.split("|")] for r in (r1, r2)]))
+        if v in REMOVED:
+            raise ParseError(f"{REMOVED[v]} у «{self.src}»")
         if v == "begin":
             env = self._raw_group()
             if env != "cases":
